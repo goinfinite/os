@@ -1812,6 +1812,36 @@ paths:
       summary: CreateDatabase
       tags:
       - database
+  /v1/database/{dbType}/user/:
+    post:
+      consumes:
+      - application/json
+      description: Create a database user with dbName from the request body.
+      parameters:
+      - description: DatabaseType (like mysql, postgres)
+        in: path
+        name: dbType
+        required: true
+        type: string
+      - description: dbName, username, and password are required. privileges is optional.
+          When not provided, privileges will be 'ALL'.
+        in: body
+        name: createDatabaseUserDto
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateDatabaseUser'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: DatabaseUserCreated
+          schema:
+            type: object
+      security:
+      - Bearer: []
+      summary: CreateDatabaseUser
+      tags:
+      - database
   /v1/database/{dbType}/{dbName}/:
     delete:
       consumes:

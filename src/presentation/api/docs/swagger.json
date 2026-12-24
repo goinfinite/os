@@ -629,6 +629,52 @@
                 }
             }
         },
+        "/v1/database/{dbType}/user/": {
+            "post": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "description": "Create a database user with dbName from the request body.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "database"
+                ],
+                "summary": "CreateDatabaseUser",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "DatabaseType (like mysql, postgres)",
+                        "name": "dbType",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "dbName, username, and password are required. privileges is optional. When not provided, privileges will be 'ALL'.",
+                        "name": "createDatabaseUserDto",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateDatabaseUser"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "DatabaseUserCreated",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/database/{dbType}/{dbName}/": {
             "delete": {
                 "security": [
