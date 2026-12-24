@@ -5,6 +5,7 @@ import (
 	"os"
 
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
+	infraHelper "github.com/goinfinite/os/src/infra/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
@@ -33,6 +34,15 @@ func CheckEnvs() {
 	inspectErr := envsInspector.Inspect()
 	if inspectErr != nil {
 		slog.Error("EnvsInspectorError", slog.String("err", inspectErr.Error()))
+		os.Exit(1)
+	}
+
+	defaultEnvErr := infraHelper.ApplyDefaultEnvVars()
+	if defaultEnvErr != nil {
+		slog.Error(
+			"ApplyDefaultEnvVarsError",
+			slog.String("err", defaultEnvErr.Error()),
+		)
 		os.Exit(1)
 	}
 }

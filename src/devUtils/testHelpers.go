@@ -5,6 +5,7 @@ import (
 	"os"
 
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
+	infraHelper "github.com/goinfinite/os/src/infra/helper"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
@@ -36,6 +37,15 @@ func LoadEnvVars() {
 		slog.Error("EnvsInspectorError", slog.String("err", inspectErr.Error()))
 		os.Exit(1)
 	}
+
+	defaultEnvErr := infraHelper.ApplyDefaultEnvVars()
+	if defaultEnvErr != nil {
+		slog.Error(
+			"ApplyDefaultEnvVarsError",
+			slog.String("err", defaultEnvErr.Error()),
+		)
+		os.Exit(1)
+	}
 }
 
 func ReadPersistentDbSvc() *internalDbInfra.PersistentDatabaseService {
@@ -44,12 +54,4 @@ func ReadPersistentDbSvc() *internalDbInfra.PersistentDatabaseService {
 		panic("ReadPersistentDbSvcError: " + err.Error())
 	}
 	return persistentDbSvc
-}
-
-func ReadTrailDbSvc() *internalDbInfra.TrailDatabaseService {
-	trailDbSvc, err := internalDbInfra.NewTrailDatabaseService()
-	if err != nil {
-		panic("ReadTrailDbSvcError: " + err.Error())
-	}
-	return trailDbSvc
 }

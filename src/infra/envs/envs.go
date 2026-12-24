@@ -47,6 +47,8 @@ const (
 	DevModeEnvKey                         string = "DEV_MODE"
 	SilentExitModeEnvKey                  string = "SILENT_EXIT_MODE"
 	ReadOnlyModeEnvKey                    string = "READ_ONLY_MODE"
+	IpExtractHeaderEnvKey                 string = "IP_EXTRACT_HEADER"
+	IpExtractHeaderDefaultValue           string = "X-Real-IP,X-Forwarded-For"
 	MaxTerminalSessionsPerAccountEnvKey   string = "MAX_TERMINAL_SESSIONS_PER_ACCOUNT"
 	ProcessManagerBinaryPath              string = "/usr/bin/supervisorctl"
 	ProcessManagerConfFilePath            string = InfiniteOsMainDir + "/supervisord.conf"
