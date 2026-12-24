@@ -1,6 +1,15 @@
 # Changelog
 
 ```log
+0.4.0 - 2026/12/24
+feat(envs): default IP header and trail database path
+refactor: upgrade go, tk/ui, trail DB indexes and static swagger
+fix(http): set read header timeout
+docs(api): document body-based database user route
+test(ui): cover static swagger specs and database user route
+docs: update guides for the upgrade
+chore: bump version to 0.4.0
+
 0.3.5 - 2026/09/17
 feat(terminal): add persistent terminal sessions backed by tmux
 feat(terminal): expose sessions in the REST API with pagination and a websocket attach
@@ -66,12 +75,6 @@ docs: add the screenshot guide
 docs: add the state and upgrades page
 docs: note the coding agent boundary in the security policy
 docs: refresh the agent usage skill
-feat(envs): default IP header and trail database path
-refactor: upgrade go, tk/ui, trail DB indexes and static swagger
-fix(http): set read header timeout
-docs(api): document body-based database user route
-test(ui): cover static swagger specs and database user route
-docs: update guides for the upgrade
 
 0.3.4 - 2026/09/15
 chore: update go deps
