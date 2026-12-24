@@ -11,17 +11,16 @@
 
 - Edit source files, not generated files. Edit `.templ` files and companion state
   files instead of `*_templ.go`; run `templ generate -path src/presentation/ui`.
-- Edit Swagger annotations in `src/presentation/api/api.go` and
-  `src/presentation/api/controller/`. Do not edit `src/presentation/api/docs/`; run
-  `swag init --pdl 3 --exclude ./tmp -g src/presentation/api/api.go -o src/presentation/api/docs`.
-  Exclude `tmp/`; local checkouts there change the generated type names.
+- Edit the Swagger/OpenAPI specs directly in `src/presentation/api/docs/swagger.json`
+  and `src/presentation/api/docs/swagger.yaml`. Do not add a Swagger generator
+  dependency.
 - Use the tool versions in `.mise.toml`. Run `mise trust` once and `mise install`
   when they are missing.
 
 ## Version Bump
 
-- Bump `InfiniteOsVersion` in `src/infra/envs/envs.go` and `@version` in
-  `src/presentation/api/api.go`. Regenerate the swagger docs in the same change.
+- Bump `InfiniteOsVersion` in `src/infra/envs/envs.go` and `info.version` in
+  `src/presentation/api/docs/swagger.json` and `swagger.yaml` in the same change.
 
 ## Unit Tests
 

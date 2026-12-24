@@ -212,11 +212,11 @@ Log all user actions, system events, and administrative operations for complianc
 
 **Flow:**
 
-1. `src/infra/activityRecord/` — Activity record repository implementation
+1. `github.com/goinfinite/tk/src/infra/activityRecord/` — Activity record query and command repositories
 2. `src/presentation/api/middleware/` — Request logging middleware captures API calls
 3. `src/presentation/ui/middleware/` — Request logging middleware captures UI actions
 4. `src/presentation/cli/middleware/` — Command execution logging
-5. `src/infra/internalDatabase/` — Trail database stores complete audit history
+5. `github.com/goinfinite/tk/src/infra/db/` — Trail database stores complete audit history
 
 ---
 

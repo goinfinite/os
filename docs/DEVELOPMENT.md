@@ -56,6 +56,8 @@ Run the script from the project's root directory.
 | `ACCOUNT_API_KEY_SECRET`             | Yes      | Yes            | API key generation/validation encryption key. Auto-generated on first boot.                                        |
 | `DEV_MODE`                           | No       | No             | Enables dev mode (startup banner, additional UI routes).                                                           |
 | `TRUSTED_CIDRS`                      | No       | No             | CIDRs that bypass auth origin validation and receive verbose API panic responses.                                  |
+| `IP_EXTRACT_HEADER`                  | No       | No             | Ordered headers for client-IP extraction. Defaults to `X-Real-IP,X-Forwarded-For` when empty.                      |
+| `TRAIL_DATABASE_FILE_PATH`           | No       | No             | Trail SQLite database path. Defaults to `/infinite/trail.db` at startup when empty.                                |
 | `READ_ONLY_MODE`                     | No       | No             | Blocks non-GET/HEAD/OPTIONS API requests (HTTP 423).                                                               |
 | `SKIP_SSL_DNS_OWNERSHIP_CHECK`       | No       | No             | Skips DNS ownership check during SSL generation. Useful behind a CDN.                                              |
 | `SKIP_PHP_WEBSERVER_CAPACITY_UPDATE` | No       | No             | Skips automatic PHP web server capacity calculation on startup.                                                    |
@@ -139,17 +141,9 @@ The API accepts two types of tokens and uses the standard "Authorization: Bearer
 
 ### OpenApi // Swagger
 
-Do not edit the files at `src/presentation/api/docs` directly. To generate the swagger documentation, you MUST use the following command:
+The OpenAPI specification is maintained directly in `src/presentation/api/docs/swagger.json` and `src/presentation/api/docs/swagger.yaml`. Update both files when changing the API.
 
-```
-swag init --pdl 3 --exclude ./tmp -g src/presentation/api/api.go -o src/presentation/api/docs
-```
-
-The annotations are in the controller files. The reference file can be found [here](https://github.com/swaggo/swag#attribute).
-
-The `--pdl 3` flag is used to gather external components from goinfinite/tk and goinfinite/ui packages.
-
-The `--exclude ./tmp` flag keeps the local checkouts in `tmp/` out of the search. Without it, swag resolves types from those checkouts and renames the generated references.
+`src/presentation/api/swagger.go` serves the static Swagger UI at `/api/swagger/` and exposes the spec as `doc.json` and `doc.yaml`. No Swagger generator dependency is required.
 
 When the project is running, you can access the documentation at [`https://localhost:1618/api/swagger/`](https://localhost:1618/api/swagger/) (or the IP address of your host machine if you're not using localhost).
 
