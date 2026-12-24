@@ -9,6 +9,7 @@ import (
 	cliHelper "github.com/goinfinite/os/src/presentation/cli/helper"
 	"github.com/goinfinite/os/src/presentation/liaison"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/spf13/cobra"
 )
@@ -19,7 +20,7 @@ type RuntimeController struct {
 
 func NewRuntimeController(
 	persistentDbService *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *RuntimeController {
 	return &RuntimeController{
 		runtimeLiaison: liaison.NewRuntimeLiaison(persistentDbService, trailDbSvc),

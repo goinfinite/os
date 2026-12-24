@@ -1,9 +1,9 @@
 package cliController
 
 import (
-	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	cliHelper "github.com/goinfinite/os/src/presentation/cli/helper"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/spf13/cobra"
 )
@@ -13,7 +13,7 @@ type CronController struct {
 }
 
 func NewCronController(
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *CronController {
 	return &CronController{
 		cronLiaison: liaison.NewCronLiaison(trailDbSvc),

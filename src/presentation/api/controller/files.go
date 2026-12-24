@@ -8,11 +8,12 @@ import (
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	filesInfra "github.com/goinfinite/os/src/infra/files"
-	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/labstack/echo/v4"
 )
@@ -20,32 +21,21 @@ import (
 type FilesController struct {
 	filesQueryRepo        *filesInfra.FilesQueryRepo
 	filesCmdRepo          *filesInfra.FilesCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 	inputReader           tkPresentation.ApiRequestInputReader
 }
 
 func NewFilesController(
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *FilesController {
 	return &FilesController{
 		filesQueryRepo:        &filesInfra.FilesQueryRepo{},
 		filesCmdRepo:          filesInfra.NewFilesCmdRepo(),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 		inputReader:           tkPresentation.ApiRequestInputReader{},
 	}
 }
 
-// ReadFiles    godoc
-// @Summary      ReadFiles
-// @Description  List dir/files.
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        sourcePath	query	string	true	"SourcePath"
-// @Param        shouldIncludeFileTree query  bool  false  "ShouldIncludeFileTree"
-// @Success      200 {array} dto.ReadFilesResponse
-// @Router       /v1/files/ [get]
 func (controller *FilesController) Read(echoContext echo.Context) error {
 	requiredParams := []string{"sourcePath"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -58,7 +48,7 @@ func (controller *FilesController) Read(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -68,7 +58,7 @@ func (controller *FilesController) Read(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -82,7 +72,7 @@ func (controller *FilesController) Read(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -98,7 +88,7 @@ func (controller *FilesController) Read(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -106,22 +96,12 @@ func (controller *FilesController) Read(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusSuccess, filesList,
 		),
 	)
 }
 
-// CreateFile    godoc
-// @Summary      CreateNewFile
-// @Description  Create a new dir/file.
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        createFileDto 	  body    dto.CreateUnixFile  true  "permissions is optional. When not provided, permissions will be '644' for files and '755' for directories."
-// @Success      201 {object} object{} "FileCreated/DirectoryCreated"
-// @Router       /v1/files/ [post]
 func (controller *FilesController) Create(echoContext echo.Context) error {
 	requiredParams := []string{"filePath"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -134,7 +114,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -144,7 +124,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -156,7 +136,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -182,7 +162,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -197,7 +177,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -209,7 +189,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -226,7 +206,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -234,7 +214,7 @@ func (controller *FilesController) Create(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated, successResponse,
 		),
 	)
@@ -277,17 +257,6 @@ func (controller *FilesController) parseSourcePaths(
 	return sourcePaths, nil
 }
 
-// UpdateFile godoc
-// @Summary      UpdateFile
-// @Description  Move a dir/file, update name and/or permissions (Only sourcePath is required).
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        updateUnixFilesDto 	  body dto.UpdateUnixFiles  true  "Only sourcePaths are required."
-// @Success      200 {object} object{} "FileUpdated"
-// @Success      207 {object} object{} "FilesArePartialUpdated"
-// @Router       /v1/files/ [put]
 func (controller *FilesController) Update(echoContext echo.Context) error {
 	requiredParams := []string{"sourcePaths"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -307,7 +276,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -317,7 +286,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -331,7 +300,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -347,7 +316,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -363,7 +332,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -379,7 +348,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -395,7 +364,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -411,7 +380,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -423,7 +392,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -441,7 +410,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -452,7 +421,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if !hasSuccess && hasFailures {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, updateProcessInfo,
 			),
 		)
@@ -461,7 +430,7 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 	if wasPartiallySuccessful {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusMultiStatus, updateProcessInfo,
 			),
 		)
@@ -469,22 +438,12 @@ func (controller *FilesController) Update(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusSuccess, updateProcessInfo,
 		),
 	)
 }
 
-// CopyFile    godoc
-// @Summary      CopyFile
-// @Description  Copy a dir/file.
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        copyFileDto 	  body    dto.CopyUnixFile  true  "All props are required."
-// @Success      201 {object} object{} "FileCopied"
-// @Router       /v1/files/copy/ [post]
 func (controller *FilesController) Copy(echoContext echo.Context) error {
 	requiredParams := []string{"sourcePath", "destinationPath"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -497,7 +456,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -507,7 +466,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -517,7 +476,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -530,7 +489,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError,
 					"InvalidShouldOverwrite",
 				),
@@ -546,7 +505,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -558,7 +517,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -576,7 +535,7 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -584,22 +543,12 @@ func (controller *FilesController) Copy(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated, "FileCopied",
 		),
 	)
 }
 
-// DeleteFiles godoc
-// @Summary      DeleteFiles
-// @Description  Delete one or more directories/files.
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        sourcePaths	body	[]string	true	"FilePaths to deleted."
-// @Success      200 {object} object{} "FilesDeleted"
-// @Router       /v1/files/delete/ [put]
 func (controller *FilesController) Delete(echoContext echo.Context) error {
 	requiredParams := []string{"sourcePaths"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -619,7 +568,7 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -629,7 +578,7 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -642,7 +591,7 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, "InvalidHardDelete",
 				),
 			)
@@ -657,7 +606,7 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -669,7 +618,7 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -688,7 +637,7 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -696,23 +645,12 @@ func (controller *FilesController) Delete(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusSuccess, "FilesDeleted",
 		),
 	)
 }
 
-// CompressFiles    godoc
-// @Summary      CompressFiles
-// @Description  Compress directories and files.
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        compressFilesDto 	  body    dto.CompressUnixFiles  true  "All props are required."
-// @Success      200 {object} object{} "FilesCompressed"
-// @Success      207 {object} object{} "FilesArePartialCompressed"
-// @Router       /v1/files/compress/ [post]
 func (controller *FilesController) Compress(echoContext echo.Context) error {
 	requiredParams := []string{"sourcePaths", "destinationPath"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -732,7 +670,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -742,7 +680,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -752,7 +690,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -766,7 +704,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -782,7 +720,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -794,7 +732,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -812,7 +750,7 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -829,20 +767,10 @@ func (controller *FilesController) Compress(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(liaisonStatus, compressionProcessInfo),
+		sharedHelper.NewLiaisonResponseNoMessage(liaisonStatus, compressionProcessInfo),
 	)
 }
 
-// ExtractFiles godoc
-// @Summary      ExtractFiles
-// @Description  Extract directories and files.
-// @Tags         files
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        extractFilesDto 	  body    dto.ExtractUnixFiles  true  "All props are required."
-// @Success      200 {object} object{} "FilesExtracted"
-// @Router       /v1/files/extract/ [put]
 func (controller *FilesController) Extract(echoContext echo.Context) error {
 	requiredParams := []string{"sourcePath", "destinationPath"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -855,7 +783,7 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -865,7 +793,7 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -875,7 +803,7 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -889,7 +817,7 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -901,7 +829,7 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -918,7 +846,7 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -926,24 +854,12 @@ func (controller *FilesController) Extract(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated, "FilesExtracted",
 		),
 	)
 }
 
-// UploadFiles    godoc
-// @Summary      UploadFiles
-// @Description  Upload files.
-// @Tags         files
-// @Accept       mpfd
-// @Produce      json
-// @Security     Bearer
-// @Param        destinationPath	formData	string	true	"DestinationPath"
-// @Param        file	formData	file	true	"FileToUpload"
-// @Success      200 {object} object{} "FilesUploaded"
-// @Success      207 {object} object{} "FilesPartialUploaded"
-// @Router       /v1/files/upload/ [post]
 func (controller *FilesController) Upload(echoContext echo.Context) error {
 	requiredParams := []string{"destinationPath", "files"}
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
@@ -957,7 +873,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -967,7 +883,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -977,7 +893,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if !isFilesMap {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, "InvalidFilesStructure",
 			),
 		)
@@ -990,7 +906,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 			if err != nil {
 				return tkPresentation.LiaisonApiResponseEmitter(
 					echoContext,
-					tkPresentation.NewLiaisonResponseNoMessage(
+					sharedHelper.NewLiaisonResponseNoMessage(
 						tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 					),
 				)
@@ -1007,7 +923,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -1019,7 +935,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -1036,7 +952,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -1047,7 +963,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if !hasSuccess && hasFailures {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, uploadProcessInfo,
 			),
 		)
@@ -1056,7 +972,7 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 	if wasPartiallySuccessful {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusMultiStatus, uploadProcessInfo,
 			),
 		)
@@ -1064,22 +980,12 @@ func (controller *FilesController) Upload(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusSuccess, uploadProcessInfo,
 		),
 	)
 }
 
-// DownloadFile    godoc
-// @Summary      DownloadFile
-// @Description  Download a file.
-// @Tags         files
-// @Accept       json
-// @Produce      octet-stream
-// @Security     Bearer
-// @Param        sourcePath	query	string	true	"SourcePath"
-// @Success      200 {file} file
-// @Router       /v1/files/download/ [get]
 func (controller *FilesController) Download(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -1090,7 +996,7 @@ func (controller *FilesController) Download(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -1100,7 +1006,7 @@ func (controller *FilesController) Download(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)

@@ -1,11 +1,12 @@
 package uiPresenter
 
 import (
-	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"net/http"
 
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
+	tkPresentation "github.com/goinfinite/tk/src/presentation"
+
 	"github.com/goinfinite/os/src/domain/dto"
-	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	"github.com/goinfinite/os/src/presentation/liaison"
 	uiLayout "github.com/goinfinite/os/src/presentation/ui/layout"
 	"github.com/labstack/echo/v4"
@@ -16,7 +17,7 @@ type CronsPresenter struct {
 }
 
 func NewCronsPresenter(
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *CronsPresenter {
 	return &CronsPresenter{
 		cronLiaison: liaison.NewCronLiaison(trailDbSvc),

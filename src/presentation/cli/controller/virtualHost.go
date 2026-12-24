@@ -5,6 +5,7 @@ import (
 	cliHelper "github.com/goinfinite/os/src/presentation/cli/helper"
 	"github.com/goinfinite/os/src/presentation/liaison"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/spf13/cobra"
 )
@@ -15,7 +16,7 @@ type VirtualHostController struct {
 
 func NewVirtualHostController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *VirtualHostController {
 	return &VirtualHostController{
 		virtualHostLiaison: liaison.NewVirtualHostLiaison(persistentDbSvc, trailDbSvc),

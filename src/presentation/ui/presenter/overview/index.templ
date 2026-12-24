@@ -729,23 +729,51 @@ templ SystemInfoTable(o11yOverview entity.O11yOverview) {
 templ ResourceUsageGraph() {
 	<!-- ResourceUsageGraph -->
 	<div class="rounded-md bg-neutral-950/20 p-4">
-		<div class="flex cursor-default flex-row items-center justify-center gap-2 text-[11px] text-neutral-300">
-			<div class="flex flex-row items-center gap-1">
-				<span class="h-4 w-4 rounded-full border-2 border-[#145952] bg-[#0E3E39]"></span>
-				Memory Usage (%)
-			</div>
-			<div class="flex flex-row items-center gap-1">
-				<span class="h-4 w-4 rounded-full border-2 border-[#E89500] bg-[#A26800]"></span>
-				CPU Usage (%)
-			</div>
-			<div class="flex flex-row items-center gap-1">
-				<span class="h-4 w-4 rounded-full border-2 border-[#281B86] bg-[#1C125D]"></span>
-				Storage Usage (%)
-			</div>
-		</div>
-		<div class="h-64 w-full p-2">
-			<div id="cpuAndMemoryUsageChart" class="h-full w-full"></div>
-		</div>
+		@uiDisplay.Chart(uiDisplay.ChartSettings{
+			Type: uiDisplay.ChartTypeArea,
+			XAxis: uiDisplay.ChartXAxisSettings{
+				RowKey:            "time",
+				ScaleType:         uiDisplay.ChartScaleTypeTime,
+				TickLabelFormat:   "%H:%M:%S",
+				IsGridLineVisible: true,
+			},
+			Series: []uiDisplay.ChartSeriesSettings{
+				{
+					RowKey:        "memUsagePercent",
+					Label:         "Memory Usage (%)",
+					IdentityColor: "[#145952]",
+				},
+				{
+					RowKey:        "cpuUsagePercent",
+					Label:         "CPU Usage (%)",
+					IdentityColor: "[#E89500]",
+				},
+				{
+					RowKey:        "storageUsagePercent",
+					Label:         "Storage Usage (%)",
+					IdentityColor: "[#281B86]",
+					LineDashStyle: uiDisplay.ChartLineDashStyleDashed,
+				},
+			},
+			Cartesian: uiDisplay.ChartCartesianSettings{
+				YAxis: uiDisplay.ChartYAxisSettings{
+					TickLabelFormat: ".0%",
+					MinValue:        "0",
+					MaxValue:        "1",
+					Position:        uiDisplay.ChartYAxisPositionRight,
+					TickCount:       6,
+				},
+			},
+			Legend: uiDisplay.ChartLegendSettings{
+				Position:  uiDisplay.ChartLegendPositionTop,
+				Alignment: uiDisplay.ChartLegendAlignmentCenter,
+			},
+			Tooltip: uiDisplay.ChartTooltipSettings{
+				TitleFormat: "%H:%M:%S",
+			},
+			RowsOneWayStatePath: "resourceUsageRows",
+			AriaLabel:           "Resource usage over time",
+		})
 	</div>
 }
 

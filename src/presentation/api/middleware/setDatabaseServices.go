@@ -9,7 +9,7 @@ import (
 func SetDatabaseServices(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {

@@ -1,9 +1,10 @@
 package uiPresenter
 
 import (
-	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"log/slog"
 	"net/http"
+
+	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/entity"
@@ -17,13 +18,13 @@ import (
 type FooterPresenter struct {
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
 	transientDbSvc  *tkInfraDb.TransientDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 }
 
 func NewFooterPresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *FooterPresenter {
 	return &FooterPresenter{
 		persistentDbSvc: persistentDbSvc,

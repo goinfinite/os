@@ -1,14 +1,16 @@
 package liaison
 
 import (
-	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"strconv"
 	"strings"
+
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
+	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	marketplaceInfra "github.com/goinfinite/os/src/infra/marketplace"
@@ -16,6 +18,7 @@ import (
 	servicesInfra "github.com/goinfinite/os/src/infra/services"
 	vhostInfra "github.com/goinfinite/os/src/infra/vhost"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
 	tkInfra "github.com/goinfinite/tk/src/infra"
@@ -24,18 +27,18 @@ import (
 type MarketplaceLiaison struct {
 	marketplaceQueryRepo  *marketplaceInfra.MarketplaceQueryRepo
 	marketplaceCmdRepo    *marketplaceInfra.MarketplaceCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 	persistentDbSvc       *internalDbInfra.PersistentDatabaseService
 }
 
 func NewMarketplaceLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *MarketplaceLiaison {
 	return &MarketplaceLiaison{
 		marketplaceQueryRepo:  marketplaceInfra.NewMarketplaceQueryRepo(persistentDbSvc),
 		marketplaceCmdRepo:    marketplaceInfra.NewMarketplaceCmdRepo(persistentDbSvc),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 		persistentDbSvc:       persistentDbSvc,
 	}
 }
@@ -47,7 +50,7 @@ func (liaison *MarketplaceLiaison) ReadCatalog(
 	if untrustedInput["id"] != nil {
 		id, err := valueObject.NewMarketplaceItemId(untrustedInput["id"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -58,7 +61,7 @@ func (liaison *MarketplaceLiaison) ReadCatalog(
 	if untrustedInput["slug"] != nil {
 		slug, err := valueObject.NewMarketplaceItemSlug(untrustedInput["slug"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -69,7 +72,7 @@ func (liaison *MarketplaceLiaison) ReadCatalog(
 	if untrustedInput["name"] != nil {
 		name, err := valueObject.NewMarketplaceItemName(untrustedInput["name"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -80,18 +83,18 @@ func (liaison *MarketplaceLiaison) ReadCatalog(
 	if untrustedInput["type"] != nil {
 		itemType, err := valueObject.NewMarketplaceItemType(untrustedInput["type"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
 		typePtr = &itemType
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.MarketplaceCatalogDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -106,12 +109,12 @@ func (liaison *MarketplaceLiaison) ReadCatalog(
 
 	itemsList, err := useCase.ReadMarketplaceCatalogItems(liaison.marketplaceQueryRepo, readDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, itemsList,
 	)
 }
@@ -123,7 +126,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 	hostname, err := vhostInfra.NewVirtualHostHelpers().
 		ReadPrimaryVirtualHostHostname()
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
@@ -131,7 +134,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 	if untrustedInput["hostname"] != nil {
 		hostname, err = tkValueObject.NewFqdn(untrustedInput["hostname"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -141,7 +144,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 	if untrustedInput["id"] != nil {
 		id, err := valueObject.NewMarketplaceItemId(untrustedInput["id"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -152,7 +155,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 	if untrustedInput["slug"] != nil {
 		slug, err := valueObject.NewMarketplaceItemSlug(untrustedInput["slug"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -163,7 +166,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 	if untrustedInput["urlPath"] != nil {
 		urlPath, err := valueObject.NewUrlPath(untrustedInput["urlPath"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -175,7 +178,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 		var assertOk bool
 		dataFields, assertOk = untrustedInput["dataFields"].([]valueObject.MarketplaceInstallableItemDataField)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, "InvalidDataFields",
 			)
 		}
@@ -219,12 +222,12 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 
 		_, err = useCase.CreateScheduledTask(scheduledTaskCmdRepo, scheduledTaskCreateDto)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated,
 			"MarketplaceCatalogItemInstallationScheduled",
 		)
@@ -232,7 +235,7 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -249,12 +252,12 @@ func (liaison *MarketplaceLiaison) InstallCatalogItem(
 		liaison.activityRecordCmdRepo, installDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, "MarketplaceCatalogItemInstalled",
 	)
 }
@@ -266,7 +269,7 @@ func (liaison *MarketplaceLiaison) ReadInstalledItems(
 	if untrustedInput["id"] != nil {
 		id, err := valueObject.NewMarketplaceItemId(untrustedInput["id"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -277,7 +280,7 @@ func (liaison *MarketplaceLiaison) ReadInstalledItems(
 	if untrustedInput["hostname"] != nil {
 		hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -288,7 +291,7 @@ func (liaison *MarketplaceLiaison) ReadInstalledItems(
 	if untrustedInput["type"] != nil {
 		itemType, err := valueObject.NewMarketplaceItemType(untrustedInput["type"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -301,18 +304,18 @@ func (liaison *MarketplaceLiaison) ReadInstalledItems(
 			untrustedInput["installationUuid"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
 		installationUuidPtr = &installationUuid
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.MarketplaceInstalledItemsDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -329,12 +332,12 @@ func (liaison *MarketplaceLiaison) ReadInstalledItems(
 		liaison.marketplaceQueryRepo, readDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, itemsList,
 	)
 }
@@ -347,14 +350,14 @@ func (liaison *MarketplaceLiaison) DeleteInstalledItem(
 
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	installedId, err := valueObject.NewMarketplaceItemId(untrustedInput["installedId"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -371,7 +374,7 @@ func (liaison *MarketplaceLiaison) DeleteInstalledItem(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -400,12 +403,12 @@ func (liaison *MarketplaceLiaison) DeleteInstalledItem(
 
 		_, err = useCase.CreateScheduledTask(scheduledTaskCmdRepo, scheduledTaskCreateDto)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated,
 			"MarketplaceCatalogItemDeletionScheduled",
 		)
@@ -426,12 +429,12 @@ func (liaison *MarketplaceLiaison) DeleteInstalledItem(
 		liaison.activityRecordCmdRepo, deleteMarketplaceInstalledItem,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "MarketplaceInstalledItemDeleted",
 	)
 }

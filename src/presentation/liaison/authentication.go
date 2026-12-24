@@ -5,21 +5,23 @@ import (
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	accountInfra "github.com/goinfinite/os/src/infra/account"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	authInfra "github.com/goinfinite/os/src/infra/auth"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
 
 type AuthenticationLiaison struct {
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 }
 
 func NewAuthenticationLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *AuthenticationLiaison {
 	return &AuthenticationLiaison{
 		persistentDbSvc: persistentDbSvc,
@@ -33,28 +35,28 @@ func (liaison *AuthenticationLiaison) Login(
 	requiredParams := []string{"username", "password", "operatorIpAddress"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	username, err := valueObject.NewUsername(untrustedInput["username"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	password, err := tkValueObject.NewWeakPassword(untrustedInput["password"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorIpAddress, err := tkValueObject.NewIpAddress(untrustedInput["operatorIpAddress"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -64,10 +66,10 @@ func (liaison *AuthenticationLiaison) Login(
 	authQueryRepo := authInfra.NewAuthQueryRepo(liaison.persistentDbSvc)
 	authCmdRepo := authInfra.NewAuthCmdRepo()
 	accountQueryRepo := accountInfra.NewAccountQueryRepo(liaison.persistentDbSvc)
-	activityRecordQueryRepo := activityRecordInfra.NewActivityRecordQueryRepo(
+	activityRecordQueryRepo := tkInfraActivityRecord.NewActivityRecordQueryRepo(
 		liaison.trailDbSvc,
 	)
-	activityRecordCmdRepo := activityRecordInfra.NewActivityRecordCmdRepo(
+	activityRecordCmdRepo := tkInfraActivityRecord.NewActivityRecordCmdRepo(
 		liaison.trailDbSvc,
 	)
 
@@ -76,12 +78,12 @@ func (liaison *AuthenticationLiaison) Login(
 		activityRecordCmdRepo, dto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, accessToken,
 	)
 }

@@ -2,8 +2,9 @@ UiToolset.RegisterAlpineState(() => {
   Alpine.data("resourceUsage", () => ({
     // AuxiliaryState
     refreshIntervalSecs: 20,
-    async updateResourceUsageCharts(chartInstance) {
-      const o11yCurrentUsageResource = await fetch(
+    resourceUsageRows: [],
+    async updateResourceUsage() {
+      const currentUsageResource = await fetch(
         `${Infinite.OsApiBasePath}/v1/o11y/overview/`,
         {
           method: "GET",
@@ -26,185 +27,26 @@ UiToolset.RegisterAlpineState(() => {
           return null;
         });
 
-      if (!o11yCurrentUsageResource) {
+      if (!currentUsageResource) {
         return;
       }
 
-      const currentChartData = chartInstance.data("resourceUsage");
-      if (currentChartData.length >= 15) {
-        const removedOldestValue = vega.changeset().remove(currentChartData[0]);
-        chartInstance.change("resourceUsage", removedOldestValue).run();
-      }
-
-      const formattedTime = new Date().toLocaleTimeString("pt-BR", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      });
-      const newChartValue = vega.changeset().insert({
-        time: formattedTime,
-        memUsagePercent: o11yCurrentUsageResource.memUsagePercent / 100,
-        cpuUsagePercent: o11yCurrentUsageResource.cpuUsagePercent / 100,
-        storageUsagePercent: o11yCurrentUsageResource.storageUsage / 100,
-      });
-      chartInstance.change("resourceUsage", newChartValue).run();
+      const newUsageRow = {
+        time: Date.now(),
+        memUsagePercent: currentUsageResource.memUsagePercent / 100,
+        cpuUsagePercent: currentUsageResource.cpuUsagePercent / 100,
+        storageUsagePercent: currentUsageResource.storageUsage / 100,
+      };
+      this.resourceUsageRows = [...this.resourceUsageRows, newUsageRow].slice(
+        -15,
+      );
     },
 
     init() {
-      const chartConfig = {
-        $schema: "https://vega.github.io/schema/vega-lite/v6.json",
-        data: { name: "resourceUsage" },
-        background: null,
-        autosize: { type: "fit", resize: true },
-        width: "container",
-        height: "container",
-        config: {
-          view: { stroke: "transparent" },
-        },
-        encoding: {
-          x: {
-            field: "time",
-            type: "ordinal",
-            axis: {
-              title: null,
-              domainColor: "#1a2d38",
-              labelColor: "#FFFFFF",
-              labelAngle: 0,
-              labelFontWeight: "bold",
-              grid: true,
-              gridOpacity: 0.1,
-            },
-          },
-        },
-        transform: [
-          {
-            fold: ["memUsagePercent", "cpuUsagePercent", "storageUsagePercent"],
-          },
-        ],
-        layer: [
-          {
-            transform: [
-              {
-                filter: {
-                  field: "key",
-                  oneOf: ["memUsagePercent", "cpuUsagePercent"],
-                },
-              },
-            ],
-            encoding: {
-              y: {
-                field: "value",
-                type: "quantitative",
-                axis: {
-                  title: null,
-                  domainColor: "#1a2d38",
-                  labelColor: "#FFFFFF",
-                  labelFontWeight: "bold",
-                  grid: true,
-                  gridOpacity: 0.1,
-                  format: ".0%",
-                  orient: "right",
-                  tickCount: 6,
-                },
-                scale: { domain: [0, 1] },
-                stack: null,
-              },
-              color: {
-                field: "key",
-                type: "nominal",
-                scale: { range: ["#E89500", "#145952", "#281B86"] },
-                legend: null,
-              },
-            },
-            layer: [
-              { mark: { type: "area", line: true } },
-              {
-                mark: "point",
-                transform: [{ filter: { param: "hover", empty: false } }],
-              },
-            ],
-          },
-          {
-            transform: [
-              { filter: { field: "key", equal: "storageUsagePercent" } },
-            ],
-            encoding: {
-              y: { field: "value", type: "quantitative" },
-              color: { field: "key", type: "nominal", legend: null },
-            },
-            layer: [
-              { mark: { type: "line", strokeWidth: 3, strokeDash: [6, 6] } },
-              {
-                mark: "point",
-                transform: [{ filter: { param: "hover", empty: false } }],
-              },
-            ],
-          },
-          {
-            mark: "rule",
-            transform: [{ pivot: "key", value: "value", groupby: ["time"] }],
-            encoding: {
-              stroke: { value: "#FFFFFF" },
-              strokeOpacity: { value: 0.2 },
-              strokeWidth: { value: 2 },
-              opacity: {
-                value: 0,
-                condition: { value: 1, param: "hover", empty: false },
-              },
-              tooltip: [
-                {
-                  field: "time",
-                  type: "ordinal",
-                  title: "Time",
-                },
-                {
-                  field: "memUsagePercent",
-                  type: "quantitative",
-                  format: ".0%",
-                  title: "RAM Usage",
-                },
-                {
-                  field: "cpuUsagePercent",
-                  type: "quantitative",
-                  format: ".0%",
-                  title: "CPU Usage",
-                },
-                {
-                  field: "storageUsagePercent",
-                  type: "quantitative",
-                  format: ".0%",
-                  title: "Storage Usage",
-                },
-              ],
-            },
-            params: [
-              {
-                name: "hover",
-                select: {
-                  type: "point",
-                  fields: ["time"],
-                  nearest: true,
-                  on: "pointerover",
-                  clear: "pointerout",
-                },
-              },
-            ],
-          },
-        ],
-      };
-      vegaEmbed("#cpuAndMemoryUsageChart", chartConfig, {
-        actions: false,
-        tooltip: { theme: "dark" },
-      }).then((chartInstance) => {
-        setTimeout(() => {
-          void this.updateResourceUsageCharts(chartInstance.view);
-          window.dispatchEvent(new Event("resize"));
-        }, 1000);
-
-        setInterval(() => {
-          void this.updateResourceUsageCharts(chartInstance.view);
-        }, Number.parseInt(this.refreshIntervalSecs, 10) * 1000);
-      });
+      void this.updateResourceUsage();
+      setInterval(() => {
+        void this.updateResourceUsage();
+      }, Number.parseInt(this.refreshIntervalSecs, 10) * 1000);
     },
   }));
 

@@ -2,6 +2,8 @@ package uiPresenterHelper
 
 import (
 	"errors"
+
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
@@ -12,7 +14,7 @@ import (
 
 func ReadVirtualHostHostnames(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) ([]string, error) {
 	vhostHostnames := []string{}
 	virtualHostLiaison := liaison.NewVirtualHostLiaison(persistentDbSvc, trailDbSvc)

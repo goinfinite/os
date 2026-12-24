@@ -5,6 +5,7 @@ import (
 	"github.com/goinfinite/os/src/domain/valueObject"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	servicesInfra "github.com/goinfinite/os/src/infra/services"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
 
@@ -36,7 +37,7 @@ func (inspector *ServiceAvailabilityInspector) IsAvailable(
 }
 
 func NewServiceUnavailableResponse() tkPresentation.LiaisonResponse {
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusServiceUnavailable,
 		ServiceUnavailableError,
 	)

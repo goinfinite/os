@@ -5,23 +5,24 @@ import (
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	accountInfra "github.com/goinfinite/os/src/infra/account"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/labstack/echo/v4"
 )
 
 type SetupController struct {
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 	inputReader     tkPresentation.ApiRequestInputReader
 }
 
 func NewSetupController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *SetupController {
 	return &SetupController{
 		persistentDbSvc: persistentDbSvc,
@@ -30,15 +31,6 @@ func NewSetupController(
 	}
 }
 
-// SetupInfiniteOs godoc
-// @Summary      SetupInfiniteOs
-// @Description  Creates the first Infinite OS account without requiring authentication.<br />This can only be used when the Infinite OS interface is accessed for the first time with no accounts created.
-// @Tags         setup
-// @Accept       json
-// @Produce      json
-// @Param        createFirstAccount body dto.CreateAccount true "CreateFirstAccount"
-// @Success      201 {object} object{} "FirstAccountCreated"
-// @Router       /v1/setup/ [post]
 func (controller *SetupController) Setup(echoContext echo.Context) error {
 	requestBody, err := controller.inputReader.Reader(echoContext)
 	if err != nil {
@@ -47,7 +39,7 @@ func (controller *SetupController) Setup(echoContext echo.Context) error {
 
 	accountQueryRepo := accountInfra.NewAccountQueryRepo(controller.persistentDbSvc)
 	accountCmdRepo := accountInfra.NewAccountCmdRepo(controller.persistentDbSvc)
-	activityRecordCmdRepo := activityRecordInfra.NewActivityRecordCmdRepo(
+	activityRecordCmdRepo := tkInfraActivityRecord.NewActivityRecordCmdRepo(
 		controller.trailDbSvc,
 	)
 
@@ -55,7 +47,7 @@ func (controller *SetupController) Setup(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -65,7 +57,7 @@ func (controller *SetupController) Setup(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			),
 		)
@@ -81,7 +73,7 @@ func (controller *SetupController) Setup(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -99,7 +91,7 @@ func (controller *SetupController) Setup(echoContext echo.Context) error {
 	if err != nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			),
 		)
@@ -107,7 +99,7 @@ func (controller *SetupController) Setup(echoContext echo.Context) error {
 
 	return tkPresentation.LiaisonApiResponseEmitter(
 		echoContext,
-		tkPresentation.NewLiaisonResponseNoMessage(
+		sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated, "FirstAccountCreated",
 		),
 	)

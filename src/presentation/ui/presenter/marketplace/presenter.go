@@ -2,10 +2,12 @@ package uiPresenter
 
 import (
 	"errors"
-	tkDto "github.com/goinfinite/tk/src/domain/dto"
-	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"log/slog"
 	"net/http"
+
+	tkDto "github.com/goinfinite/tk/src/domain/dto"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
+	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/entity"
@@ -19,12 +21,12 @@ import (
 type MarketplacePresenter struct {
 	marketplaceLiaison *liaison.MarketplaceLiaison
 	persistentDbSvc    *internalDbInfra.PersistentDatabaseService
-	trailDbSvc         *internalDbInfra.TrailDatabaseService
+	trailDbSvc         *tkInfraDb.TrailDatabaseService
 }
 
 func NewMarketplacePresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *MarketplacePresenter {
 	return &MarketplacePresenter{
 		marketplaceLiaison: liaison.NewMarketplaceLiaison(persistentDbSvc, trailDbSvc),

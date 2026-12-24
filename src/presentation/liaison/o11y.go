@@ -3,6 +3,7 @@ package liaison
 import (
 	"github.com/goinfinite/os/src/domain/useCase"
 	o11yInfra "github.com/goinfinite/os/src/infra/o11y"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
@@ -24,12 +25,12 @@ func (liaison *O11yLiaison) ReadOverview() tkPresentation.LiaisonResponse {
 
 	o11yOverview, err := useCase.ReadO11yOverview(o11yQueryRepo, true)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, o11yOverview,
 	)
 }

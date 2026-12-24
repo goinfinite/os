@@ -12,6 +12,7 @@ import (
 	terminalSessionInfra "github.com/goinfinite/os/src/infra/terminalSession"
 	cliHelper "github.com/goinfinite/os/src/presentation/cli/helper"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/spf13/cobra"
 )
@@ -22,7 +23,7 @@ type TerminalController struct {
 
 func NewTerminalController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *TerminalController {
 	return &TerminalController{
 		terminalSessionLiaison: liaison.NewTerminalSessionLiaison(

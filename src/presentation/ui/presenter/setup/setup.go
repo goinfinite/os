@@ -9,6 +9,7 @@ import (
 	"github.com/goinfinite/os/src/presentation/liaison"
 	layoutSetup "github.com/goinfinite/os/src/presentation/ui/layout/setup"
 	presenterHelper "github.com/goinfinite/os/src/presentation/ui/presenter/helper"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	"github.com/labstack/echo/v4"
 )
 
@@ -18,7 +19,7 @@ type SetupPresenter struct {
 
 func NewSetupPresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *SetupPresenter {
 	return &SetupPresenter{
 		accountLiaison: liaison.NewAccountLiaison(persistentDbSvc, trailDbSvc),

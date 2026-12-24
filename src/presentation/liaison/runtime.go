@@ -11,16 +11,18 @@ import (
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	accountInfra "github.com/goinfinite/os/src/infra/account"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	runtimeInfra "github.com/goinfinite/os/src/infra/runtime"
 	scheduledTaskInfra "github.com/goinfinite/os/src/infra/scheduledTask"
 	vhostInfra "github.com/goinfinite/os/src/infra/vhost"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
 	tkInfra "github.com/goinfinite/tk/src/infra"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
 
@@ -31,13 +33,13 @@ type RuntimeLiaison struct {
 	availabilityInspector *liaisonHelper.ServiceAvailabilityInspector
 	runtimeQueryRepo      *runtimeInfra.RuntimeQueryRepo
 	runtimeCmdRepo        *runtimeInfra.RuntimeCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 	phpServiceName        valueObject.ServiceName
 }
 
 func NewRuntimeLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *RuntimeLiaison {
 	return &RuntimeLiaison{
 		persistentDbSvc: persistentDbSvc,
@@ -46,7 +48,7 @@ func NewRuntimeLiaison(
 		),
 		runtimeQueryRepo:      runtimeInfra.NewRuntimeQueryRepo(),
 		runtimeCmdRepo:        runtimeInfra.NewRuntimeCmdRepo(persistentDbSvc),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 		phpServiceName:        valueObject.ServiceNamePhpWebServer,
 	}
 }
@@ -60,25 +62,25 @@ func (liaison *RuntimeLiaison) ReadPhpConfigs(
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	phpConfigs, err := useCase.ReadPhpConfigs(liaison.runtimeQueryRepo, hostname)
 	if errors.Is(err, domainRepository.ErrPhpVirtualHostNotFound) {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusNotFound,
 			domainRepository.ErrPhpVirtualHostNotFound.Error(),
 		)
 	}
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, phpConfigs,
 	)
 }
@@ -122,16 +124,16 @@ func (liaison *RuntimeLiaison) executePhpModulesUpdate(
 		}
 		if len(responseDto.ModulesSuccessfullyUpdated) > 0 ||
 			len(responseDto.FailedModulesWithReason) > 0 {
-			return tkPresentation.NewLiaisonResponse(
+			return sharedHelper.NewLiaisonResponse(
 				responseStatus, responseDto, err.Error(),
 			)
 		}
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			responseStatus, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, responseDto,
 	)
 }
@@ -146,34 +148,34 @@ func (liaison *RuntimeLiaison) UpdatePhpModules(
 	requiredParams := []string{"hostname", "version", "modules"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 	phpVersion, err := valueObject.NewPhpVersion(untrustedInput["version"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	phpModules, assertOk := untrustedInput["modules"].([]entity.PhpModule)
 	if !assertOk || len(phpModules) == 0 {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, "InvalidPhpModules",
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -195,21 +197,21 @@ func (liaison *RuntimeLiaison) RunPhpCommand(
 	requiredParams := []string{"hostname", "command"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	command, err := tkValueObject.NewUnixCommand(untrustedInput["command"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -218,7 +220,7 @@ func (liaison *RuntimeLiaison) RunPhpCommand(
 	if untrustedInput["timeoutSecs"] != nil {
 		timeoutSecs, err := tkVoUtil.InterfaceToUint64(untrustedInput["timeoutSecs"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, "TimeoutSecsMustBeUint64",
 			)
 		}
@@ -227,7 +229,7 @@ func (liaison *RuntimeLiaison) RunPhpCommand(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -242,12 +244,12 @@ func (liaison *RuntimeLiaison) RunPhpCommand(
 		accountQueryRepo, liaison.runtimeCmdRepo, runRequestDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, runResponse,
 	)
 }
@@ -415,7 +417,7 @@ func (liaison *RuntimeLiaison) UpdatePhpConfigs(
 		untrustedInput,
 	)
 	if readErr != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, readErr.Error(),
 		)
 	}
@@ -424,7 +426,7 @@ func (liaison *RuntimeLiaison) UpdatePhpConfigs(
 
 	err := liaison.updatePhpVersion(requestDto, vhostQueryRepo)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
@@ -432,7 +434,7 @@ func (liaison *RuntimeLiaison) UpdatePhpConfigs(
 	if len(requestDto.PhpSettings) > 0 {
 		err = liaison.updatePhpSettings(requestDto, vhostQueryRepo)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			)
 		}
@@ -440,13 +442,13 @@ func (liaison *RuntimeLiaison) UpdatePhpConfigs(
 
 	if len(requestDto.PhpModules) == 0 {
 		if len(moduleParsingFailures) > 0 {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusMultiStatus,
 				dto.NewUpdatePhpConfigsResponse(nil, moduleParsingFailures),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusSuccess, "PhpConfigsUpdated",
 		)
 	}
@@ -458,7 +460,7 @@ func (liaison *RuntimeLiaison) UpdatePhpConfigs(
 	if shouldScheduleModuleUpdates {
 		taskId, scheduleErr := liaison.schedulePhpModulesUpdate(moduleUpdateRequestDto)
 		if scheduleErr != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError,
 				scheduleErr.Error(),
 			)
@@ -472,7 +474,7 @@ func (liaison *RuntimeLiaison) UpdatePhpConfigs(
 			&taskId, moduleParsingFailures,
 		)
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			responseStatus, taskResponseDto,
 		)
 	}

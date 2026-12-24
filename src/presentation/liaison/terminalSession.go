@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
@@ -12,11 +14,11 @@ import (
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	accountInfra "github.com/goinfinite/os/src/infra/account"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	infraHelper "github.com/goinfinite/os/src/infra/helper"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	terminalSessionInfra "github.com/goinfinite/os/src/infra/terminalSession"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
 )
@@ -25,12 +27,12 @@ type TerminalSessionLiaison struct {
 	accountQueryRepo         *accountInfra.AccountQueryRepo
 	terminalSessionQueryRepo *terminalSessionInfra.TerminalSessionQueryRepo
 	terminalSessionCmdRepo   *terminalSessionInfra.TerminalSessionCmdRepo
-	activityRecordCmdRepo    *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo    *tkInfraActivityRecord.ActivityRecordCmdRepo
 }
 
 func NewTerminalSessionLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *TerminalSessionLiaison {
 	accountQueryRepo := accountInfra.NewAccountQueryRepo(persistentDbSvc)
 
@@ -38,7 +40,7 @@ func NewTerminalSessionLiaison(
 		accountQueryRepo:         accountQueryRepo,
 		terminalSessionQueryRepo: terminalSessionInfra.NewTerminalSessionQueryRepo(accountQueryRepo),
 		terminalSessionCmdRepo:   terminalSessionInfra.NewTerminalSessionCmdRepo(),
-		activityRecordCmdRepo:    activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo:    tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 	}
 }
 
@@ -59,7 +61,7 @@ func (liaison *TerminalSessionLiaison) Read(
 ) tkPresentation.LiaisonResponse {
 	operatorAccountId, _, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -68,7 +70,7 @@ func (liaison *TerminalSessionLiaison) Read(
 	if untrustedInput["id"] != nil {
 		terminalSessionId, err := valueObject.NewTerminalSessionId(untrustedInput["id"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -79,18 +81,18 @@ func (liaison *TerminalSessionLiaison) Read(
 	if untrustedInput["accountId"] != nil {
 		accountId, err := tkValueObject.NewAccountId(untrustedInput["accountId"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 		accountIdPtr = &accountId
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.TerminalSessionsDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -105,17 +107,17 @@ func (liaison *TerminalSessionLiaison) Read(
 	})
 	if err != nil {
 		if errors.Is(err, useCase.ErrTerminalSessionAccountNotOwned) {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, responseDto,
 	)
 }
@@ -125,14 +127,14 @@ func (liaison *TerminalSessionLiaison) ReadFirst(
 ) tkPresentation.LiaisonResponse {
 	operatorAccountId, _, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	terminalSessionId, err := valueObject.NewTerminalSessionId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -142,17 +144,17 @@ func (liaison *TerminalSessionLiaison) ReadFirst(
 	)
 	if err != nil {
 		if errors.Is(err, repository.ErrTerminalSessionNotFound) {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, terminalSessionEntity,
 	)
 }
@@ -164,7 +166,7 @@ func (liaison *TerminalSessionLiaison) Create(
 		untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -173,7 +175,7 @@ func (liaison *TerminalSessionLiaison) Create(
 	if untrustedInput["name"] != nil && untrustedInput["name"] != "" {
 		name, err := valueObject.NewTerminalSessionName(untrustedInput["name"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -186,7 +188,7 @@ func (liaison *TerminalSessionLiaison) Create(
 			untrustedInput["workingDir"], false,
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -197,7 +199,7 @@ func (liaison *TerminalSessionLiaison) Create(
 	if untrustedInput["command"] != nil && untrustedInput["command"] != "" {
 		command, err := tkValueObject.NewUnixCommand(untrustedInput["command"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -208,7 +210,7 @@ func (liaison *TerminalSessionLiaison) Create(
 	if untrustedInput["accountId"] != nil && untrustedInput["accountId"] != "" {
 		accountId, err := tkValueObject.NewAccountId(untrustedInput["accountId"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -219,7 +221,7 @@ func (liaison *TerminalSessionLiaison) Create(
 	if untrustedInput["runAsUsername"] != nil && untrustedInput["runAsUsername"] != "" {
 		runAsUsername, err = valueObject.NewUsername(untrustedInput["runAsUsername"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -243,12 +245,12 @@ func (liaison *TerminalSessionLiaison) Create(
 			repository.ErrTerminalSessionAccountRequired,
 			repository.ErrTerminalSessionRunAsUserInvalid,
 		) {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
@@ -257,12 +259,12 @@ func (liaison *TerminalSessionLiaison) Create(
 		terminalSessionId, operatorAccountId,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, terminalSessionEntity,
 	)
 }
@@ -274,21 +276,21 @@ func (liaison *TerminalSessionLiaison) Update(
 		untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	terminalSessionId, err := valueObject.NewTerminalSessionId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	nameValue, isNamePresent := untrustedInput["name"]
 	if !isNamePresent {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, "TerminalSessionNameRequired",
 		)
 	}
@@ -297,7 +299,7 @@ func (liaison *TerminalSessionLiaison) Update(
 	if nameValue != nil {
 		nameString, err := tkVoUtil.InterfaceToString(nameValue)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -305,7 +307,7 @@ func (liaison *TerminalSessionLiaison) Update(
 		if strings.TrimSpace(nameString) != "" {
 			name, err := valueObject.NewTerminalSessionName(nameString)
 			if err != nil {
-				return tkPresentation.NewLiaisonResponseNoMessage(
+				return sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				)
 			}
@@ -323,17 +325,17 @@ func (liaison *TerminalSessionLiaison) Update(
 	)
 	if err != nil {
 		if errors.Is(err, repository.ErrTerminalSessionNotFound) {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "TerminalSessionUpdated",
 	)
 }
@@ -345,14 +347,14 @@ func (liaison *TerminalSessionLiaison) Delete(
 		untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	terminalSessionId, err := valueObject.NewTerminalSessionId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -367,17 +369,17 @@ func (liaison *TerminalSessionLiaison) Delete(
 	)
 	if err != nil {
 		if errors.Is(err, repository.ErrTerminalSessionNotFound) {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "TerminalSessionDeleted",
 	)
 }
@@ -388,14 +390,14 @@ func (liaison *TerminalSessionLiaison) Attach(untrustedInput map[string]any) (
 ) {
 	operatorAccountId, _, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return attachHandle, tkPresentation.NewLiaisonResponseNoMessage(
+		return attachHandle, sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	terminalSessionId, err := valueObject.NewTerminalSessionId(untrustedInput["id"])
 	if err != nil {
-		return attachHandle, tkPresentation.NewLiaisonResponseNoMessage(
+		return attachHandle, sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -413,17 +415,17 @@ func (liaison *TerminalSessionLiaison) Attach(untrustedInput map[string]any) (
 			repository.ErrTerminalSessionNotFound,
 			useCase.ErrTerminalSessionAccountNotOwned,
 		) {
-			return attachHandle, tkPresentation.NewLiaisonResponseNoMessage(
+			return attachHandle, sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
 
-		return attachHandle, tkPresentation.NewLiaisonResponseNoMessage(
+		return attachHandle, sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return attachHandle, tkPresentation.NewLiaisonResponseNoMessage(
+	return attachHandle, sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "TerminalSessionAttached",
 	)
 }

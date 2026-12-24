@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
 	infraHelper "github.com/goinfinite/os/src/infra/helper"
@@ -94,7 +95,7 @@ func initialBannerSetup(
 func HttpServerInit(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) {
 	echoInstance := echo.New()
 	echoInstance.Use(tkPresentationMiddleware.ApiPanicHandler)
@@ -122,8 +123,9 @@ func HttpServerInit(
 	initialBannerSetup(transientDbSvc)
 
 	httpServer := http.Server{
-		Addr:    ":" + infraEnvs.InfiniteOsApiHttpPublicPort,
-		Handler: echoInstance,
+		Addr:              ":" + infraEnvs.InfiniteOsApiHttpPublicPort,
+		Handler:           echoInstance,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 	err = httpServer.ListenAndServeTLS(certFilePath.String(), keyFilePath.String())
 	if err != http.ErrServerClosed {

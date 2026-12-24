@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/entity"
@@ -22,12 +23,12 @@ const unexpectedPhpConfigsResponseFormat string = "UnexpectedPhpConfigsResponseF
 type RuntimesPresenter struct {
 	runtimeLiaison  *liaison.RuntimeLiaison
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 }
 
 func NewRuntimesPresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *RuntimesPresenter {
 	return &RuntimesPresenter{
 		runtimeLiaison:  liaison.NewRuntimeLiaison(persistentDbSvc, trailDbSvc),

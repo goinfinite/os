@@ -1,31 +1,32 @@
 package liaison
 
 import (
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	cronInfra "github.com/goinfinite/os/src/infra/cron"
-	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 )
 
 type CronLiaison struct {
 	cronQueryRepo         *cronInfra.CronQueryRepo
 	cronCmdRepo           *cronInfra.CronCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 }
 
 func NewCronLiaison(
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *CronLiaison {
 	return &CronLiaison{
 		cronQueryRepo:         cronInfra.NewCronQueryRepo(),
 		cronCmdRepo:           cronInfra.NewCronCmdRepo(),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 	}
 }
 
@@ -34,7 +35,7 @@ func (liaison *CronLiaison) Read(untrustedInput map[string]any) tkPresentation.L
 	if untrustedInput["id"] != nil {
 		id, err := valueObject.NewCronId(untrustedInput["id"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -45,18 +46,18 @@ func (liaison *CronLiaison) Read(untrustedInput map[string]any) tkPresentation.L
 	if untrustedInput["comment"] != nil {
 		slug, err := valueObject.NewCronComment(untrustedInput["comment"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
 		commentPtr = &slug
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.CronsDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -69,12 +70,12 @@ func (liaison *CronLiaison) Read(untrustedInput map[string]any) tkPresentation.L
 
 	cronsList, err := useCase.ReadCrons(liaison.cronQueryRepo, readDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, cronsList,
 	)
 }
@@ -83,21 +84,21 @@ func (liaison *CronLiaison) Create(untrustedInput map[string]any) tkPresentation
 	requiredParams := []string{"schedule", "command"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	schedule, err := valueObject.NewCronSchedule(untrustedInput["schedule"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	command, err := tkValueObject.NewUnixCommand(untrustedInput["command"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -106,7 +107,7 @@ func (liaison *CronLiaison) Create(untrustedInput map[string]any) tkPresentation
 	if untrustedInput["comment"] != nil && untrustedInput["comment"] != "" {
 		comment, err := valueObject.NewCronComment(untrustedInput["comment"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -115,7 +116,7 @@ func (liaison *CronLiaison) Create(untrustedInput map[string]any) tkPresentation
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -128,12 +129,12 @@ func (liaison *CronLiaison) Create(untrustedInput map[string]any) tkPresentation
 		liaison.cronCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, "CronCreated",
 	)
 }
@@ -142,14 +143,14 @@ func (liaison *CronLiaison) Update(untrustedInput map[string]any) tkPresentation
 	requiredParams := []string{"id"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	id, err := valueObject.NewCronId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -158,7 +159,7 @@ func (liaison *CronLiaison) Update(untrustedInput map[string]any) tkPresentation
 	if untrustedInput["schedule"] != nil {
 		schedule, err := valueObject.NewCronSchedule(untrustedInput["schedule"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -169,7 +170,7 @@ func (liaison *CronLiaison) Update(untrustedInput map[string]any) tkPresentation
 	if untrustedInput["command"] != nil {
 		command, err := tkValueObject.NewUnixCommand(untrustedInput["command"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -186,7 +187,7 @@ func (liaison *CronLiaison) Update(untrustedInput map[string]any) tkPresentation
 	default:
 		comment, err := valueObject.NewCronComment(commentValue)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -195,7 +196,7 @@ func (liaison *CronLiaison) Update(untrustedInput map[string]any) tkPresentation
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -210,12 +211,12 @@ func (liaison *CronLiaison) Update(untrustedInput map[string]any) tkPresentation
 		updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "CronUpdated",
 	)
 }
@@ -225,7 +226,7 @@ func (liaison *CronLiaison) Delete(untrustedInput map[string]any) tkPresentation
 	if untrustedInput["cronId"] != nil {
 		id, err := valueObject.NewCronId(untrustedInput["cronId"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -236,7 +237,7 @@ func (liaison *CronLiaison) Delete(untrustedInput map[string]any) tkPresentation
 	if untrustedInput["comment"] != nil {
 		comment, err := valueObject.NewCronComment(untrustedInput["comment"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -247,7 +248,7 @@ func (liaison *CronLiaison) Delete(untrustedInput map[string]any) tkPresentation
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -261,12 +262,12 @@ func (liaison *CronLiaison) Delete(untrustedInput map[string]any) tkPresentation
 		deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "CronDeleted",
 	)
 }

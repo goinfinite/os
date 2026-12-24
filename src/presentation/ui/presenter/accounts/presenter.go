@@ -1,8 +1,10 @@
 package uiPresenter
 
 import (
-	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"net/http"
+
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
+	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
@@ -17,7 +19,7 @@ type AccountsPresenter struct {
 
 func NewAccountsPresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *AccountsPresenter {
 	return &AccountsPresenter{
 		accountLiaison: liaison.NewAccountLiaison(persistentDbSvc, trailDbSvc),

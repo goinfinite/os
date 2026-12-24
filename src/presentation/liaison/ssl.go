@@ -8,14 +8,15 @@ import (
 	"github.com/goinfinite/os/src/domain/entity"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	scheduledTaskInfra "github.com/goinfinite/os/src/infra/scheduledTask"
 	sslInfra "github.com/goinfinite/os/src/infra/ssl"
 	vhostInfra "github.com/goinfinite/os/src/infra/vhost"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
 	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
@@ -24,19 +25,19 @@ type SslLiaison struct {
 	persistentDbSvc       *internalDbInfra.PersistentDatabaseService
 	sslQueryRepo          *sslInfra.SslQueryRepo
 	sslCmdRepo            *sslInfra.SslCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 }
 
 func NewSslLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *SslLiaison {
 	return &SslLiaison{
 		persistentDbSvc:       persistentDbSvc,
 		sslQueryRepo:          sslInfra.NewSslQueryRepo(),
 		sslCmdRepo:            sslInfra.NewSslCmdRepo(persistentDbSvc, transientDbSvc),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 	}
 }
 
@@ -84,7 +85,7 @@ func (liaison *SslLiaison) SslPairReadRequestFactory(
 	}
 	timeParamPtrs := tkPresentation.TimeParamsParser(timeParamNames, untrustedInput)
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.SslPairsDefaultPagination, untrustedInput,
 	)
 	if err != nil {
@@ -108,19 +109,19 @@ func (liaison *SslLiaison) Read(
 ) tkPresentation.LiaisonResponse {
 	readRequestDto, err := liaison.SslPairReadRequestFactory(untrustedInput, false)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	readResponseDto, err := useCase.ReadSslPairs(liaison.sslQueryRepo, readRequestDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, readResponseDto,
 	)
 }
@@ -129,14 +130,14 @@ func (liaison *SslLiaison) Create(untrustedInput map[string]any) tkPresentation.
 	requiredParams := []string{"virtualHostsHostnames", "certificate", "key"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	vhostHostnames, assertOk := untrustedInput["virtualHostsHostnames"].([]tkValueObject.Fqdn)
 	if !assertOk {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			errors.New("InvalidVirtualHostsStructure"),
 		)
@@ -144,13 +145,13 @@ func (liaison *SslLiaison) Create(untrustedInput map[string]any) tkPresentation.
 
 	certContent, err := valueObject.NewSslCertificateContent(untrustedInput["certificate"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 	certEntity, err := entity.NewSslCertificate(certContent)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -159,14 +160,14 @@ func (liaison *SslLiaison) Create(untrustedInput map[string]any) tkPresentation.
 	if untrustedInput["chainCertificates"] != nil {
 		chainCertContent, err := valueObject.NewSslCertificateContent(untrustedInput["chainCertificates"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				errors.New("SslCertificateChainContentError"),
 			)
 		}
 		chainCertEntity, err := entity.NewSslCertificate(chainCertContent)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				errors.New("SslCertificateChainParseError"),
 			)
@@ -176,14 +177,14 @@ func (liaison *SslLiaison) Create(untrustedInput map[string]any) tkPresentation.
 
 	privateKeyContent, err := valueObject.NewSslPrivateKey(untrustedInput["key"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -199,12 +200,12 @@ func (liaison *SslLiaison) Create(untrustedInput map[string]any) tkPresentation.
 		vhostQueryRepo, liaison.sslCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, "SslPairCreated",
 	)
 }
@@ -224,21 +225,21 @@ func (liaison *SslLiaison) CreatePubliclyTrusted(
 	requiredParams := []string{"virtualHostHostname"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	vhostHostname, err := tkValueObject.NewFqdn(untrustedInput["virtualHostHostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -263,12 +264,12 @@ func (liaison *SslLiaison) CreatePubliclyTrusted(
 
 		_, err = useCase.CreateScheduledTask(scheduledTaskCmdRepo, scheduledTaskCreateDto)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated,
 			"PubliclyTrustedSslPairCreationScheduled",
 		)
@@ -284,12 +285,12 @@ func (liaison *SslLiaison) CreatePubliclyTrusted(
 		vhostQueryRepo, liaison.sslCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, "PubliclyTrustedSslPairCreated",
 	)
 }
@@ -302,21 +303,21 @@ func (liaison *SslLiaison) Delete(untrustedInput map[string]any) tkPresentation.
 	requiredParams := []string{"id"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	pairId, err := valueObject.NewSslPairId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -326,12 +327,12 @@ func (liaison *SslLiaison) Delete(untrustedInput map[string]any) tkPresentation.
 		dto.NewDeleteSslPair(pairId, operatorAccountId, operatorIpAddress),
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "SslPairDeleted",
 	)
 }

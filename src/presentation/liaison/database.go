@@ -4,27 +4,29 @@ import (
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	databaseInfra "github.com/goinfinite/os/src/infra/database"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
 
 type DatabaseLiaison struct {
 	persistentDbSvc       *internalDbInfra.PersistentDatabaseService
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 	availabilityInspector *liaisonHelper.ServiceAvailabilityInspector
 }
 
 func NewDatabaseLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *DatabaseLiaison {
 	return &DatabaseLiaison{
 		persistentDbSvc:       persistentDbSvc,
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 		availabilityInspector: liaisonHelper.NewServiceAvailabilityInspector(
 			persistentDbSvc,
 		),
@@ -35,7 +37,7 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 	requiredParams := []string{"dbType"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -43,7 +45,7 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 
 	dbType, err := valueObject.NewDatabaseType(untrustedInput["dbType"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -51,7 +53,7 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 
 	serviceName, err := valueObject.NewServiceName(dbType.String())
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -60,11 +62,11 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 		return liaisonHelper.NewServiceUnavailableResponse()
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.DatabasesDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -74,7 +76,7 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 	if untrustedInput["name"] != nil {
 		databaseName, err := valueObject.NewDatabaseName(untrustedInput["name"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -86,7 +88,7 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 	if untrustedInput["username"] != nil {
 		username, err := valueObject.NewDatabaseUsername(untrustedInput["username"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -105,13 +107,13 @@ func (liaison *DatabaseLiaison) Read(untrustedInput map[string]any) tkPresentati
 
 	responseDto, err := useCase.ReadDatabases(databaseQueryRepo, requestDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		responseDto,
 	)
@@ -121,7 +123,7 @@ func (liaison *DatabaseLiaison) Create(untrustedInput map[string]any) tkPresenta
 	requiredParams := []string{"dbType", "dbName"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -129,7 +131,7 @@ func (liaison *DatabaseLiaison) Create(untrustedInput map[string]any) tkPresenta
 
 	dbType, err := valueObject.NewDatabaseType(untrustedInput["dbType"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -137,7 +139,7 @@ func (liaison *DatabaseLiaison) Create(untrustedInput map[string]any) tkPresenta
 
 	dbName, err := valueObject.NewDatabaseName(untrustedInput["dbName"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -145,7 +147,7 @@ func (liaison *DatabaseLiaison) Create(untrustedInput map[string]any) tkPresenta
 
 	serviceName, err := valueObject.NewServiceName(dbType.String())
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -156,7 +158,7 @@ func (liaison *DatabaseLiaison) Create(untrustedInput map[string]any) tkPresenta
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -170,13 +172,13 @@ func (liaison *DatabaseLiaison) Create(untrustedInput map[string]any) tkPresenta
 		databaseQueryRepo, databaseCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		"DatabaseCreated",
 	)
@@ -186,7 +188,7 @@ func (liaison *DatabaseLiaison) Delete(untrustedInput map[string]any) tkPresenta
 	requiredParams := []string{"dbType", "dbName"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -194,7 +196,7 @@ func (liaison *DatabaseLiaison) Delete(untrustedInput map[string]any) tkPresenta
 
 	dbType, err := valueObject.NewDatabaseType(untrustedInput["dbType"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -202,7 +204,7 @@ func (liaison *DatabaseLiaison) Delete(untrustedInput map[string]any) tkPresenta
 
 	serviceName, err := valueObject.NewServiceName(dbType.String())
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -213,7 +215,7 @@ func (liaison *DatabaseLiaison) Delete(untrustedInput map[string]any) tkPresenta
 
 	dbName, err := valueObject.NewDatabaseName(untrustedInput["dbName"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -221,7 +223,7 @@ func (liaison *DatabaseLiaison) Delete(untrustedInput map[string]any) tkPresenta
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -235,13 +237,13 @@ func (liaison *DatabaseLiaison) Delete(untrustedInput map[string]any) tkPresenta
 		databaseQueryRepo, databaseCmdRepo, liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"DatabaseDeleted",
 	)
@@ -253,7 +255,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 	requiredParams := []string{"dbType", "dbName", "username", "password"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -261,7 +263,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 
 	dbType, err := valueObject.NewDatabaseType(untrustedInput["dbType"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -269,7 +271,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 
 	serviceName, err := valueObject.NewServiceName(dbType.String())
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -280,7 +282,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 
 	dbName, err := valueObject.NewDatabaseName(untrustedInput["dbName"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -288,7 +290,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 
 	dbUsername, err := valueObject.NewDatabaseUsername(untrustedInput["username"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -296,7 +298,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 
 	dbPassword, err := tkValueObject.NewWeakPassword(untrustedInput["password"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -309,7 +311,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 		var assertOk bool
 		dbPrivileges, assertOk = untrustedInput["privileges"].([]valueObject.DatabasePrivilege)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidDatabasePrivileges",
 			)
@@ -318,7 +320,7 @@ func (liaison *DatabaseLiaison) CreateUser(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -335,13 +337,13 @@ func (liaison *DatabaseLiaison) CreateUser(
 		databaseQueryRepo, databaseCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		"DatabaseUserCreated",
 	)
@@ -353,7 +355,7 @@ func (liaison *DatabaseLiaison) DeleteUser(
 	requiredParams := []string{"dbType", "dbName", "dbUser"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -361,7 +363,7 @@ func (liaison *DatabaseLiaison) DeleteUser(
 
 	dbType, err := valueObject.NewDatabaseType(untrustedInput["dbType"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -369,7 +371,7 @@ func (liaison *DatabaseLiaison) DeleteUser(
 
 	serviceName, err := valueObject.NewServiceName(dbType.String())
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -380,7 +382,7 @@ func (liaison *DatabaseLiaison) DeleteUser(
 
 	dbName, err := valueObject.NewDatabaseName(untrustedInput["dbName"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -388,7 +390,7 @@ func (liaison *DatabaseLiaison) DeleteUser(
 
 	dbUsername, err := valueObject.NewDatabaseUsername(untrustedInput["dbUser"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -396,7 +398,7 @@ func (liaison *DatabaseLiaison) DeleteUser(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -412,13 +414,13 @@ func (liaison *DatabaseLiaison) DeleteUser(
 		databaseQueryRepo, databaseCmdRepo, liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"DatabaseUserDeleted",
 	)

@@ -2,17 +2,20 @@ package liaison
 
 import (
 	"errors"
+
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	runtimeInfra "github.com/goinfinite/os/src/infra/runtime"
 	servicesInfra "github.com/goinfinite/os/src/infra/services"
 	vhostInfra "github.com/goinfinite/os/src/infra/vhost"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
 
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
@@ -20,17 +23,17 @@ import (
 
 type VirtualHostLiaison struct {
 	persistentDbSvc       *internalDbInfra.PersistentDatabaseService
-	trailDbSvc            *internalDbInfra.TrailDatabaseService
+	trailDbSvc            *tkInfraDb.TrailDatabaseService
 	vhostQueryRepo        *vhostInfra.VirtualHostQueryRepo
 	vhostCmdRepo          *vhostInfra.VirtualHostCmdRepo
 	mappingQueryRepo      *vhostInfra.MappingQueryRepo
 	mappingCmdRepo        *vhostInfra.MappingCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 }
 
 func NewVirtualHostLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *VirtualHostLiaison {
 	return &VirtualHostLiaison{
 		persistentDbSvc:       persistentDbSvc,
@@ -39,7 +42,7 @@ func NewVirtualHostLiaison(
 		vhostCmdRepo:          vhostInfra.NewVirtualHostCmdRepo(persistentDbSvc),
 		mappingQueryRepo:      vhostInfra.NewMappingQueryRepo(persistentDbSvc),
 		mappingCmdRepo:        vhostInfra.NewMappingCmdRepo(persistentDbSvc),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 	}
 }
 
@@ -93,7 +96,7 @@ func (liaison *VirtualHostLiaison) VirtualHostReadRequestFactory(
 	timeParamNames := []string{"createdBeforeAt", "createdAfterAt"}
 	timeParamPtrs := tkPresentation.TimeParamsParser(timeParamNames, untrustedInput)
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.VirtualHostsDefaultPagination, untrustedInput,
 	)
 	if err != nil {
@@ -117,7 +120,7 @@ func (liaison *VirtualHostLiaison) Read(
 ) tkPresentation.LiaisonResponse {
 	readRequestDto, err := liaison.VirtualHostReadRequestFactory(untrustedInput, false)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -125,13 +128,13 @@ func (liaison *VirtualHostLiaison) Read(
 
 	readResponseDto, err := useCase.ReadVirtualHosts(liaison.vhostQueryRepo, readRequestDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		readResponseDto,
 	)
@@ -141,7 +144,7 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 	requiredParams := []string{"hostname"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -149,7 +152,7 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -159,7 +162,7 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 	if untrustedInput["type"] != nil {
 		vhostType, err = valueObject.NewVirtualHostType(untrustedInput["type"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -170,7 +173,7 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 	if untrustedInput["isWildcard"] != nil {
 		isWildcard, err = tkVoUtil.InterfaceToBool(untrustedInput["isWildcard"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -181,7 +184,7 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 	if untrustedInput["parentHostname"] != nil {
 		parentHostname, err := tkValueObject.NewFqdn(untrustedInput["parentHostname"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -191,7 +194,7 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -206,13 +209,13 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 		createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		"VirtualHostCreated",
 	)
@@ -222,7 +225,7 @@ func (liaison *VirtualHostLiaison) Update(untrustedInput map[string]any) tkPrese
 	requiredParams := []string{"hostname"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -230,7 +233,7 @@ func (liaison *VirtualHostLiaison) Update(untrustedInput map[string]any) tkPrese
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -240,7 +243,7 @@ func (liaison *VirtualHostLiaison) Update(untrustedInput map[string]any) tkPrese
 	if untrustedInput["isWildcard"] != nil {
 		isWildcard, err := tkVoUtil.InterfaceToBool(untrustedInput["isWildcard"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				errors.New("InvalidIsWildcard"),
 			)
@@ -250,7 +253,7 @@ func (liaison *VirtualHostLiaison) Update(untrustedInput map[string]any) tkPrese
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -264,13 +267,13 @@ func (liaison *VirtualHostLiaison) Update(untrustedInput map[string]any) tkPrese
 		updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"VirtualHostUpdated",
 	)
@@ -280,7 +283,7 @@ func (liaison *VirtualHostLiaison) Delete(untrustedInput map[string]any) tkPrese
 	requiredParams := []string{"hostname"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -288,7 +291,7 @@ func (liaison *VirtualHostLiaison) Delete(untrustedInput map[string]any) tkPrese
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -296,7 +299,7 @@ func (liaison *VirtualHostLiaison) Delete(untrustedInput map[string]any) tkPrese
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -309,13 +312,13 @@ func (liaison *VirtualHostLiaison) Delete(untrustedInput map[string]any) tkPrese
 		servicesQueryRepo, liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"VirtualHostDeleted",
 	)
@@ -326,7 +329,7 @@ func (liaison *VirtualHostLiaison) ReadWithMappings(
 ) tkPresentation.LiaisonResponse {
 	readRequestDto, err := liaison.VirtualHostReadRequestFactory(untrustedInput, true)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -334,13 +337,13 @@ func (liaison *VirtualHostLiaison) ReadWithMappings(
 
 	readResponseDto, err := useCase.ReadVirtualHosts(liaison.vhostQueryRepo, readRequestDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		readResponseDto,
 	)
@@ -352,7 +355,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 	requiredParams := []string{"hostname", "path", "targetType"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -360,7 +363,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 
 	hostname, err := tkValueObject.NewFqdn(untrustedInput["hostname"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -368,7 +371,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 
 	path, err := valueObject.NewMappingPath(untrustedInput["path"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -378,7 +381,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 	if untrustedInput["matchPattern"] != nil {
 		matchPattern, err = valueObject.NewMappingMatchPattern(untrustedInput["matchPattern"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -387,7 +390,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 
 	targetType, err := valueObject.NewMappingTargetType(untrustedInput["targetType"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -399,7 +402,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 			untrustedInput["targetValue"], targetType,
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -416,7 +419,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 			untrustedInput["targetHttpResponseCode"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -430,7 +433,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 			untrustedInput["shouldUpgradeInsecureRequests"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidShouldUpgradeInsecureRequests",
 			)
@@ -444,7 +447,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 			untrustedInput["mappingSecurityRuleId"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -454,7 +457,7 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -473,13 +476,13 @@ func (liaison *VirtualHostLiaison) CreateMapping(
 		servicesQueryRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		"MappingCreated",
 	)
@@ -495,7 +498,7 @@ func (liaison *VirtualHostLiaison) DeleteMapping(
 	requiredParams := []string{"mappingId"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -503,7 +506,7 @@ func (liaison *VirtualHostLiaison) DeleteMapping(
 
 	id, err := valueObject.NewMappingId(untrustedInput["mappingId"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -511,7 +514,7 @@ func (liaison *VirtualHostLiaison) DeleteMapping(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -522,13 +525,13 @@ func (liaison *VirtualHostLiaison) DeleteMapping(
 		liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"MappingDeleted",
 	)
@@ -538,7 +541,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	requiredParams := []string{"id"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -546,7 +549,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 
 	id, err := valueObject.NewMappingId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -556,7 +559,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	if untrustedInput["path"] != nil {
 		path, err := valueObject.NewMappingPath(untrustedInput["path"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -568,7 +571,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	if untrustedInput["matchPattern"] != nil {
 		matchPattern, err := valueObject.NewMappingMatchPattern(untrustedInput["matchPattern"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -580,7 +583,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	if untrustedInput["targetType"] != nil {
 		targetType, err := valueObject.NewMappingTargetType(untrustedInput["targetType"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -595,7 +598,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 				dto.ReadMappingsRequest{MappingId: &id},
 			)
 			if err != nil {
-				return tkPresentation.NewLiaisonResponseNoMessage(
+				return sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusInfraError,
 					"ReadMappingEntityToRetrieveTargetTypeError",
 				)
@@ -605,7 +608,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 
 		targetValue, err := valueObject.NewMappingTargetValue(untrustedInput["targetValue"], *targetTypePtr)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -617,7 +620,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	if untrustedInput["targetHttpResponseCode"] != nil {
 		targetHttpResponseCode, err := tkValueObject.NewHttpStatusCode(untrustedInput["targetHttpResponseCode"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -629,7 +632,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	if untrustedInput["shouldUpgradeInsecureRequests"] != nil {
 		shouldUpgradeInsecureRequests, err := tkVoUtil.InterfaceToBool(untrustedInput["shouldUpgradeInsecureRequests"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				errors.New("InvalidShouldUpgradeInsecureRequests"),
 			)
@@ -646,7 +649,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 	default:
 		mappingSecurityRuleId, err := valueObject.NewMappingSecurityRuleId(mappingSecurityRuleIdValue)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -656,7 +659,7 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -673,13 +676,13 @@ func (liaison *VirtualHostLiaison) UpdateMapping(untrustedInput map[string]any) 
 		liaison.activityRecordCmdRepo, updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"MappingUpdated",
 	)
@@ -727,7 +730,7 @@ func (liaison *VirtualHostLiaison) MappingSecurityRuleReadRequestFactory(
 	timeParamNames := []string{"createdBeforeAt", "createdAfterAt"}
 	timeParamPtrs := tkPresentation.TimeParamsParser(timeParamNames, untrustedInput)
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.MappingSecurityRulesDefaultPagination, untrustedInput,
 	)
 	if err != nil {
@@ -750,7 +753,7 @@ func (liaison *VirtualHostLiaison) ReadMappingSecurityRules(
 ) tkPresentation.LiaisonResponse {
 	readRequestDto, err := liaison.MappingSecurityRuleReadRequestFactory(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -760,13 +763,13 @@ func (liaison *VirtualHostLiaison) ReadMappingSecurityRules(
 		liaison.mappingQueryRepo, readRequestDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		readResponseDto,
 	)
@@ -778,7 +781,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	requiredParams := []string{"name"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -786,7 +789,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 
 	name, err := valueObject.NewMappingSecurityRuleName(untrustedInput["name"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -796,7 +799,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["description"] != nil {
 		description, err := valueObject.NewMappingSecurityRuleDescription(untrustedInput["description"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -808,7 +811,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["allowedIps"] != nil {
 		allowedIpsInput, assertOk := untrustedInput["allowedIps"].([]tkValueObject.CidrBlock)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidAllowedIps",
 			)
@@ -820,7 +823,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["blockedIps"] != nil {
 		blockedIpsInput, assertOk := untrustedInput["blockedIps"].([]tkValueObject.CidrBlock)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidBlockedIps",
 			)
@@ -832,7 +835,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["rpsSoftLimitPerIp"] != nil && untrustedInput["rpsSoftLimitPerIp"] != "" {
 		softLimit, err := tkVoUtil.InterfaceToUint(untrustedInput["rpsSoftLimitPerIp"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidRpsSoftLimitPerIp",
 			)
@@ -844,7 +847,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["rpsHardLimitPerIp"] != nil && untrustedInput["rpsHardLimitPerIp"] != "" {
 		hardLimit, err := tkVoUtil.InterfaceToUint(untrustedInput["rpsHardLimitPerIp"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidRpsHardLimitPerIp",
 			)
@@ -856,7 +859,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["responseCodeOnMaxRequests"] != nil && untrustedInput["responseCodeOnMaxRequests"] != "" {
 		responseCode, err := tkVoUtil.InterfaceToUint(untrustedInput["responseCodeOnMaxRequests"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidResponseCodeOnMaxRequests",
 			)
@@ -868,7 +871,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["maxConnectionsPerIp"] != nil && untrustedInput["maxConnectionsPerIp"] != "" {
 		maxConns, err := tkVoUtil.InterfaceToUint(untrustedInput["maxConnectionsPerIp"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidMaxConnectionsPerIp",
 			)
@@ -880,7 +883,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["bandwidthBpsLimitPerConnection"] != nil && untrustedInput["bandwidthBpsLimitPerConnection"] != "" {
 		bandwidthBpsLimit, err := tkValueObject.NewByte(untrustedInput["bandwidthBpsLimitPerConnection"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidBandwidthBpsLimitPerConnection",
 			)
@@ -892,7 +895,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["bandwidthLimitOnlyAfterBytes"] != nil && untrustedInput["bandwidthLimitOnlyAfterBytes"] != "" {
 		bandwidthLimitOnlyAfterBytes, err := tkValueObject.NewByte(untrustedInput["bandwidthLimitOnlyAfterBytes"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidBandwidthLimitOnlyAfterBytes",
 			)
@@ -904,7 +907,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 	if untrustedInput["responseCodeOnMaxConnections"] != nil && untrustedInput["responseCodeOnMaxConnections"] != "" {
 		responseCode, err := tkVoUtil.InterfaceToUint(untrustedInput["responseCodeOnMaxConnections"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidResponseCodeOnMaxConnections",
 			)
@@ -914,7 +917,7 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -931,13 +934,13 @@ func (liaison *VirtualHostLiaison) CreateMappingSecurityRule(
 		liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		map[string]any{
 			"id": mappingSecurityRuleId.Uint64(),
@@ -951,7 +954,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	requiredParams := []string{"id"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -959,7 +962,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 
 	id, err := valueObject.NewMappingSecurityRuleId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -969,7 +972,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["name"] != nil {
 		name, err := valueObject.NewMappingSecurityRuleName(untrustedInput["name"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -987,7 +990,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	default:
 		description, err := valueObject.NewMappingSecurityRuleDescription(descriptionValue)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -1000,7 +1003,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 		var assertOk bool
 		allowedIps, assertOk = untrustedInput["allowedIps"].([]tkValueObject.CidrBlock)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidAllowedIps",
 			)
@@ -1015,7 +1018,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 		var assertOk bool
 		blockedIps, assertOk = untrustedInput["blockedIps"].([]tkValueObject.CidrBlock)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidBlockedIps",
 			)
@@ -1029,7 +1032,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["rpsSoftLimitPerIp"] != nil && untrustedInput["rpsSoftLimitPerIp"] != "" {
 		softLimit, err := tkVoUtil.InterfaceToUint(untrustedInput["rpsSoftLimitPerIp"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidRpsSoftLimitPerIp",
 			)
@@ -1041,7 +1044,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["rpsHardLimitPerIp"] != nil && untrustedInput["rpsHardLimitPerIp"] != "" {
 		hardLimit, err := tkVoUtil.InterfaceToUint(untrustedInput["rpsHardLimitPerIp"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidRpsHardLimitPerIp",
 			)
@@ -1053,7 +1056,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["responseCodeOnMaxRequests"] != nil && untrustedInput["responseCodeOnMaxRequests"] != "" {
 		responseCode, err := tkVoUtil.InterfaceToUint(untrustedInput["responseCodeOnMaxRequests"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidResponseCodeOnMaxRequests",
 			)
@@ -1065,7 +1068,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["maxConnectionsPerIp"] != nil && untrustedInput["maxConnectionsPerIp"] != "" {
 		maxConns, err := tkVoUtil.InterfaceToUint(untrustedInput["maxConnectionsPerIp"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidMaxConnectionsPerIp",
 			)
@@ -1077,7 +1080,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["bandwidthBpsLimitPerConnection"] != nil && untrustedInput["bandwidthBpsLimitPerConnection"] != "" {
 		bandwidthBpsLimit, err := tkValueObject.NewByte(untrustedInput["bandwidthBpsLimitPerConnection"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidBandwidthBpsLimitPerConnection",
 			)
@@ -1089,7 +1092,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["bandwidthLimitOnlyAfterBytes"] != nil && untrustedInput["bandwidthLimitOnlyAfterBytes"] != "" {
 		bandwidthLimitOnlyAfterBytes, err := tkValueObject.NewByte(untrustedInput["bandwidthLimitOnlyAfterBytes"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidBandwidthLimitOnlyAfterBytes",
 			)
@@ -1101,7 +1104,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 	if untrustedInput["responseCodeOnMaxConnections"] != nil && untrustedInput["responseCodeOnMaxConnections"] != "" {
 		responseCode, err := tkVoUtil.InterfaceToUint(untrustedInput["responseCodeOnMaxConnections"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidResponseCodeOnMaxConnections",
 			)
@@ -1111,7 +1114,7 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -1129,13 +1132,13 @@ func (liaison *VirtualHostLiaison) UpdateMappingSecurityRule(
 		liaison.activityRecordCmdRepo, updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"MappingSecurityRuleUpdated",
 	)
@@ -1147,7 +1150,7 @@ func (liaison *VirtualHostLiaison) DeleteMappingSecurityRule(
 	requiredParams := []string{"id"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -1155,7 +1158,7 @@ func (liaison *VirtualHostLiaison) DeleteMappingSecurityRule(
 
 	ruleId, err := valueObject.NewMappingSecurityRuleId(untrustedInput["id"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -1163,7 +1166,7 @@ func (liaison *VirtualHostLiaison) DeleteMappingSecurityRule(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -1177,13 +1180,13 @@ func (liaison *VirtualHostLiaison) DeleteMappingSecurityRule(
 		liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"MappingSecurityRuleDeleted",
 	)

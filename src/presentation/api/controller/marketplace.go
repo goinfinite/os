@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	marketplaceInfra "github.com/goinfinite/os/src/infra/marketplace"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/labstack/echo/v4"
 )
@@ -23,7 +23,7 @@ type MarketplaceController struct {
 
 func NewMarketplaceController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *MarketplaceController {
 	return &MarketplaceController{
 		marketplaceLiaison: liaison.NewMarketplaceLiaison(persistentDbSvc, trailDbSvc),
@@ -32,24 +32,6 @@ func NewMarketplaceController(
 	}
 }
 
-// ReadCatalog godoc
-// @Summary      ReadCatalog
-// @Description  List marketplace catalog items.
-// @Tags         marketplace
-// @Security     Bearer
-// @Accept       json
-// @Produce      json
-// @Param        id query  uint  false  "Id"
-// @Param        slug query  string  false  "Slug"
-// @Param        name query  string  false  "Name"
-// @Param        type query  string  false  "Type"
-// @Param        pageNumber query  uint  false  "PageNumber (Pagination)"
-// @Param        itemsPerPage query  uint  false  "ItemsPerPage (Pagination)"
-// @Param        sortBy query  string  false  "SortBy (Pagination)"
-// @Param        sortDirection query  string  false  "SortDirection (Pagination)"
-// @Param        lastSeenId query  string  false  "LastSeenId (Pagination)"
-// @Success      200 {object} dto.ReadMarketplaceCatalogItemsResponse
-// @Router       /v1/marketplace/catalog/ [get]
 func (controller *MarketplaceController) ReadCatalog(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -139,15 +121,6 @@ func (controller *MarketplaceController) parseDataFields(
 	return dataFields
 }
 
-// InstallCatalogItem	 godoc
-// @Summary      InstallCatalogItem
-// @Description  Install a marketplace catalog item.
-// @Tags         marketplace
-// @Accept       json
-// @Produce      json
-// @Param        InstallMarketplaceCatalogItem 	  body    dto.InstallMarketplaceCatalogItem  true  "urlPath is both the install directory and HTTP sub-directory."
-// @Success      201 {object} object{} "MarketplaceCatalogItemInstallationScheduled"
-// @Router       /v1/marketplace/catalog/ [post]
 func (controller *MarketplaceController) InstallCatalogItem(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -175,24 +148,6 @@ func (controller *MarketplaceController) InstallCatalogItem(echoContext echo.Con
 	)
 }
 
-// ReadInstalledItems godoc
-// @Summary      ReadInstalledItems
-// @Description  List marketplace installed items.
-// @Tags         marketplace
-// @Security     Bearer
-// @Accept       json
-// @Produce      json
-// @Param        id query  uint  false  "Id"
-// @Param        hostname query  string  false  "Hostname"
-// @Param        type query  string  false  "Type"
-// @Param        installationUuid query  string  false  "InstallUuid"
-// @Param        pageNumber query  uint  false  "PageNumber (Pagination)"
-// @Param        itemsPerPage query  uint  false  "ItemsPerPage (Pagination)"
-// @Param        sortBy query  string  false  "SortBy (Pagination)"
-// @Param        sortDirection query  string  false  "SortDirection (Pagination)"
-// @Param        lastSeenId query  string  false  "LastSeenId (Pagination)"
-// @Success      200 {object} dto.ReadMarketplaceInstalledItemsResponse
-// @Router       /v1/marketplace/installed/ [get]
 func (controller *MarketplaceController) ReadInstalledItems(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -204,17 +159,6 @@ func (controller *MarketplaceController) ReadInstalledItems(echoContext echo.Con
 	)
 }
 
-// DeleteInstalledItem godoc
-// @Summary      DeleteInstalledItem
-// @Description  Delete/Uninstall an installed item.
-// @Tags         marketplace
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        installedId path uint true "MarketplaceInstalledItemId to delete."
-// @Param        shouldUninstallServices query boolean false "Should uninstall all services not being used? Default is 'true'."
-// @Success      200 {object} object{} "MarketplaceInstalledItemDeleted"
-// @Router       /v1/marketplace/installed/{installedId}/ [delete]
 func (controller *MarketplaceController) DeleteInstalledItem(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {

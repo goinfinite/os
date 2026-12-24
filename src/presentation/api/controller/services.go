@@ -5,13 +5,14 @@ import (
 	"log/slog"
 	"time"
 
-	_ "github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	servicesInfra "github.com/goinfinite/os/src/infra/services"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/labstack/echo/v4"
 )
@@ -24,7 +25,7 @@ type ServicesController struct {
 
 func NewServicesController(
 	persistentDbService *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *ServicesController {
 	return &ServicesController{
 		servicesLiaison: liaison.NewServicesLiaison(persistentDbService, trailDbSvc),
@@ -33,24 +34,6 @@ func NewServicesController(
 	}
 }
 
-// ReadInstalledItems	 godoc
-// @Summary      ReadInstalledItems
-// @Description  List installed services and their status.
-// @Tags         services
-// @Security     Bearer
-// @Accept       json
-// @Produce      json
-// @Param        id query  uint  false  "Id"
-// @Param        name query  string  false  "Name"
-// @Param        nature query  string  false  "Nature"
-// @Param        type query  string  false  "Type"
-// @Param        pageNumber query  uint  false  "PageNumber (Pagination)"
-// @Param        itemsPerPage query  uint  false  "ItemsPerPage (Pagination)"
-// @Param        sortBy query  string  false  "SortBy (Pagination)"
-// @Param        sortDirection query  string  false  "SortDirection (Pagination)"
-// @Param        lastSeenId query  string  false  "LastSeenId (Pagination)"
-// @Success      200 {object} dto.ReadInstalledServicesItemsResponse
-// @Router       /v1/services/ [get]
 func (controller *ServicesController) ReadInstalledItems(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -62,24 +45,6 @@ func (controller *ServicesController) ReadInstalledItems(echoContext echo.Contex
 	)
 }
 
-// ReadInstallableItems	 godoc
-// @Summary      ReadInstallableItems
-// @Description  List installable services.
-// @Tags         services
-// @Security     Bearer
-// @Accept       json
-// @Produce      json
-// @Param        id query  uint  false  "Id"
-// @Param        name query  string  false  "Name"
-// @Param        nature query  string  false  "Nature"
-// @Param        type query  string  false  "Type"
-// @Param        pageNumber query  uint  false  "PageNumber (Pagination)"
-// @Param        itemsPerPage query  uint  false  "ItemsPerPage (Pagination)"
-// @Param        sortBy query  string  false  "SortBy (Pagination)"
-// @Param        sortDirection query  string  false  "SortDirection (Pagination)"
-// @Param        lastSeenId query  string  false  "LastSeenId (Pagination)"
-// @Success      200 {object} dto.ReadInstallableServicesItemsResponse
-// @Router       /v1/services/installables/ [get]
 func (controller *ServicesController) ReadInstallablesItems(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -233,16 +198,6 @@ func (controller *ServicesController) parseRawPortBindings(
 	return portBindings, nil
 }
 
-// CreateInstallableService godoc
-// @Summary      CreateInstallableService
-// @Description  Install a new installable service.
-// @Tags         services
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        createInstallableServiceDto	body dto.CreateInstallableService	true	"Only name is required.<br />If version is not provided, it will be 'lts'.<br />If portBindings is not provided, it wil be default service port bindings.<br />If autoCreateMapping is not provided, it will be 'true'."
-// @Success      201 {object} object{} "InstallableServiceCreated"
-// @Router       /v1/services/installables/ [post]
 func (controller *ServicesController) CreateInstallable(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -257,7 +212,7 @@ func (controller *ServicesController) CreateInstallable(echoContext echo.Context
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -273,7 +228,7 @@ func (controller *ServicesController) CreateInstallable(echoContext echo.Context
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -286,16 +241,6 @@ func (controller *ServicesController) CreateInstallable(echoContext echo.Context
 	)
 }
 
-// CreateCustomService godoc
-// @Summary      CreateCustomService
-// @Description  Install a new custom service.
-// @Tags         services
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        createCustomServiceDto	body dto.CreateCustomService	true	"name, type and startCmd is required.<br />If version is not provided, it will be 'lts'.<br />If portBindings is not provided, it wil be default service port bindings.<br />If autoCreateMapping is not provided, it will be 'true'."
-// @Success      201 {object} object{} "CustomServiceCreated"
-// @Router       /v1/services/custom/ [post]
 func (controller *ServicesController) CreateCustom(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -310,7 +255,7 @@ func (controller *ServicesController) CreateCustom(echoContext echo.Context) err
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -326,7 +271,7 @@ func (controller *ServicesController) CreateCustom(echoContext echo.Context) err
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -339,16 +284,6 @@ func (controller *ServicesController) CreateCustom(echoContext echo.Context) err
 	)
 }
 
-// UpdateService godoc
-// @Summary      UpdateService
-// @Description  Update service details.
-// @Tags         services
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        updateServiceDto	body dto.UpdateService	true	"Only name is required.<br />Solo services can only change status.<br />status may be 'running', 'stopped', 'uninstalled' or 'restarting'."
-// @Success      200 {object} object{} "ServiceUpdated"
-// @Router       /v1/services/ [put]
 func (controller *ServicesController) Update(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -360,7 +295,7 @@ func (controller *ServicesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -375,7 +310,7 @@ func (controller *ServicesController) Update(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 				),
 			)
@@ -388,16 +323,6 @@ func (controller *ServicesController) Update(echoContext echo.Context) error {
 	)
 }
 
-// DeleteService godoc
-// @Summary      DeleteService
-// @Description  Delete/Uninstall a service.
-// @Tags         services
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        svcName path string true "ServiceName to delete"
-// @Success      200 {object} object{} "ServiceDeleted"
-// @Router       /v1/services/{svcName}/ [delete]
 func (controller *ServicesController) Delete(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {

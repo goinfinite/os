@@ -19,7 +19,7 @@ type SslController struct {
 func NewSslController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *SslController {
 	return &SslController{
 		sslLiaison: liaison.NewSslLiaison(persistentDbSvc, transientDbSvc, trailDbSvc),

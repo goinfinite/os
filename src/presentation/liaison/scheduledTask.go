@@ -2,6 +2,7 @@ package liaison
 
 import (
 	"errors"
+
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
@@ -9,6 +10,7 @@ import (
 	"github.com/goinfinite/os/src/domain/valueObject"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	scheduledTaskInfra "github.com/goinfinite/os/src/infra/scheduledTask"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -34,7 +36,7 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 	if untrustedInput["taskId"] != nil {
 		taskId, err := valueObject.NewScheduledTaskId(untrustedInput["taskId"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -45,7 +47,7 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 	if untrustedInput["taskName"] != nil {
 		taskName, err := valueObject.NewScheduledTaskName(untrustedInput["taskName"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -56,7 +58,7 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 	if untrustedInput["taskStatus"] != nil {
 		taskStatus, err := valueObject.NewScheduledTaskStatus(untrustedInput["taskStatus"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -68,7 +70,7 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 		var assertOk bool
 		taskTags, assertOk = untrustedInput["taskTags"].([]valueObject.ScheduledTaskTag)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				errors.New("InvalidTaskTags"),
 			)
@@ -92,7 +94,7 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 		timeParam, err := tkValueObject.NewUnixTime(untrustedInput[timeParamName])
 		if err != nil {
 			capitalParamName := cases.Title(language.English).String(timeParamName)
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				errors.New("Invalid"+capitalParamName),
 			)
@@ -114,11 +116,11 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 		}
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.ScheduledTasksDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -140,12 +142,12 @@ func (liaison *ScheduledTaskLiaison) Read(untrustedInput map[string]any) tkPrese
 	scheduledTaskQueryRepo := scheduledTaskInfra.NewScheduledTaskQueryRepo(liaison.persistentDbSvc)
 	scheduledTasksList, err := useCase.ReadScheduledTasks(scheduledTaskQueryRepo, readDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, scheduledTasksList,
 	)
 }
@@ -159,14 +161,14 @@ func (liaison *ScheduledTaskLiaison) Update(untrustedInput map[string]any) tkPre
 
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	taskId, err := valueObject.NewScheduledTaskId(untrustedInput["taskId"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -175,7 +177,7 @@ func (liaison *ScheduledTaskLiaison) Update(untrustedInput map[string]any) tkPre
 	if untrustedInput["status"] != nil {
 		taskStatus, err := valueObject.NewScheduledTaskStatus(untrustedInput["status"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -186,7 +188,7 @@ func (liaison *ScheduledTaskLiaison) Update(untrustedInput map[string]any) tkPre
 	if untrustedInput["runAt"] != nil {
 		runAt, err := tkValueObject.NewUnixTime(untrustedInput["runAt"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -204,12 +206,12 @@ func (liaison *ScheduledTaskLiaison) Update(untrustedInput map[string]any) tkPre
 		scheduledTaskQueryRepo, scheduledTaskCmdRepo, updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "ScheduledTaskUpdated",
 	)
 }

@@ -4,13 +4,13 @@ import (
 	"errors"
 	"time"
 
-	_ "github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	sslInfra "github.com/goinfinite/os/src/infra/ssl"
 	vhostInfra "github.com/goinfinite/os/src/infra/vhost"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
@@ -27,7 +27,7 @@ type SslController struct {
 func NewSslController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *SslController {
 	return &SslController{
 		persistentDbSvc: persistentDbSvc,
@@ -39,27 +39,6 @@ func NewSslController(
 	}
 }
 
-// ReadSslPairs	 godoc
-// @Summary      ReadSslPairs
-// @Description  List ssl pairs.
-// @Tags         ssl
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        sslPairId query  string  false  "SslPairId"
-// @Param        virtualHostHostname query  string  false  "VirtualHostHostname"
-// @Param        altNames query  string  false  "AltNames"
-// @Param        issuedBeforeAt query  string  false  "IssuedBeforeAt"
-// @Param        issuedAfterAt query  string  false  "IssuedAfterAt"
-// @Param        expiresBeforeAt query  string  false  "ExpiresBeforeAt"
-// @Param        expiresAfterAt query  string  false  "ExpiresAfterAt"
-// @Param        pageNumber query  uint  false  "PageNumber (Pagination)"
-// @Param        itemsPerPage query  uint  false  "ItemsPerPage (Pagination)"
-// @Param        sortBy query  string  false  "SortBy (Pagination)"
-// @Param        sortDirection query  string  false  "SortDirection (Pagination)"
-// @Param        lastSeenId query  string  false  "LastSeenId (Pagination)"
-// @Success      200 {object} dto.ReadSslPairsResponse
-// @Router       /v1/ssl/ [get]
 func (controller *SslController) Read(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -92,16 +71,6 @@ func (controller *SslController) decodeContent(
 	return decodedContent, nil
 }
 
-// CreateSslPair    	 godoc
-// @Summary      CreateSslPair
-// @Description  Create a new ssl pair.
-// @Tags         ssl
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        createSslPairDto 	  body    dto.CreateSslPair  true  "All props are required.<br />virtualHosts may be string or []string. Alias is not allowed.<br />certificate is a string field, i.e. ignore the structure shown.<br />certificate and key must be base64 encoded.<br />certificate should include the CA chain/bundle if not provided in the certificate field."
-// @Success      201 {object} object{} "SslPairCreated"
-// @Router       /v1/ssl/ [post]
 func (controller *SslController) Create(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -111,7 +80,7 @@ func (controller *SslController) Create(echoContext echo.Context) error {
 	if requestData["virtualHostsHostnames"] == nil {
 		return tkPresentation.LiaisonApiResponseEmitter(
 			echoContext,
-			tkPresentation.NewLiaisonResponseNoMessage(
+			sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"VirtualHostHostnameIsRequired",
 			),
@@ -131,7 +100,7 @@ func (controller *SslController) Create(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError,
 					"CannotDecodeSslCertificateContent",
 				),
@@ -146,7 +115,7 @@ func (controller *SslController) Create(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError,
 					"CannotDecodeSslKeyContent",
 				),
@@ -161,7 +130,7 @@ func (controller *SslController) Create(echoContext echo.Context) error {
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError,
 					"CannotDecodeSslChainCertificatesContent",
 				),
@@ -178,16 +147,6 @@ func (controller *SslController) Create(echoContext echo.Context) error {
 	)
 }
 
-// CreatePubliclyTrusted godoc
-// @Summary      CreatePubliclyTrusted
-// @Description  Create a new publicly trusted ssl pair.
-// @Tags         ssl
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        createPubliclyTrustedDto 	  body    dto.CreatePubliclyTrustedSslPair  true "All props are required."
-// @Success      201 {object} object{} "PubliclyTrustedSslPairCreationScheduled"
-// @Router       /v1/ssl/trusted/ [post]
 func (controller *SslController) CreatePubliclyTrusted(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -199,16 +158,6 @@ func (controller *SslController) CreatePubliclyTrusted(echoContext echo.Context)
 	)
 }
 
-// DeleteSslPair	 godoc
-// @Summary      DeleteSslPair
-// @Description  Delete a ssl pair.
-// @Tags         ssl
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        sslPairId 	  path   string  true  "SslPairId to delete."
-// @Success      200 {object} object{} "SslPairDeleted"
-// @Router       /v1/ssl/{sslPairId}/ [delete]
 func (controller *SslController) Delete(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {

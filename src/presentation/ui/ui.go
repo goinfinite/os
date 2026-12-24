@@ -17,7 +17,7 @@ func UiInit(
 	uiBasePath string,
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) {
 	baseRoute := echoInstance.Group(uiBasePath)
 

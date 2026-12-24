@@ -1,7 +1,6 @@
 package apiController
 
 import (
-	_ "github.com/goinfinite/os/src/domain/entity"
 	"github.com/goinfinite/os/src/presentation/liaison"
 	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
@@ -20,15 +19,6 @@ func NewO11yController(
 	}
 }
 
-// O11yOverview  godoc
-// @Summary      O11yOverview
-// @Description  Show system information and resource usage.
-// @Tags         o11y
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Success      200 {object} entity.O11yOverview
-// @Router       /v1/o11y/overview/ [get]
 func (controller *O11yController) ReadOverview(c echo.Context) error {
 	return tkPresentation.LiaisonApiResponseEmitter(
 		c, controller.o11yLiaison.ReadOverview(),

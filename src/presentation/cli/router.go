@@ -15,13 +15,13 @@ import (
 type Router struct {
 	transientDbSvc  *tkInfraDb.TransientDatabaseService
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 }
 
 func NewRouter(
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *Router {
 	return &Router{
 		transientDbSvc:  transientDbSvc,

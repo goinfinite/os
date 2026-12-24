@@ -7,16 +7,18 @@ import (
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	infraEnvs "github.com/goinfinite/os/src/infra/envs"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	scheduledTaskInfra "github.com/goinfinite/os/src/infra/scheduledTask"
 	servicesInfra "github.com/goinfinite/os/src/infra/services"
 	vhostInfra "github.com/goinfinite/os/src/infra/vhost"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
 	tkInfra "github.com/goinfinite/tk/src/infra"
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 )
 
@@ -26,12 +28,12 @@ type ServicesLiaison struct {
 	servicesCmdRepo       *servicesInfra.ServicesCmdRepo
 	mappingQueryRepo      *vhostInfra.MappingQueryRepo
 	mappingCmdRepo        *vhostInfra.MappingCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 }
 
 func NewServicesLiaison(
 	persistentDbService *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *ServicesLiaison {
 	return &ServicesLiaison{
 		persistentDbService:   persistentDbService,
@@ -39,7 +41,7 @@ func NewServicesLiaison(
 		servicesCmdRepo:       servicesInfra.NewServicesCmdRepo(persistentDbService),
 		mappingQueryRepo:      vhostInfra.NewMappingQueryRepo(persistentDbService),
 		mappingCmdRepo:        vhostInfra.NewMappingCmdRepo(persistentDbService),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 	}
 }
 
@@ -50,7 +52,7 @@ func (liaison *ServicesLiaison) ReadInstalledItems(
 	if untrustedInput["name"] != nil {
 		name, err := valueObject.NewServiceName(untrustedInput["name"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -62,7 +64,7 @@ func (liaison *ServicesLiaison) ReadInstalledItems(
 	if untrustedInput["nature"] != nil {
 		nature, err := valueObject.NewServiceNature(untrustedInput["nature"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -74,7 +76,7 @@ func (liaison *ServicesLiaison) ReadInstalledItems(
 	if untrustedInput["status"] != nil {
 		status, err := valueObject.NewServiceStatus(untrustedInput["status"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -86,7 +88,7 @@ func (liaison *ServicesLiaison) ReadInstalledItems(
 	if untrustedInput["type"] != nil {
 		itemType, err := valueObject.NewServiceType(untrustedInput["type"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -99,18 +101,18 @@ func (liaison *ServicesLiaison) ReadInstalledItems(
 		var err error
 		shouldIncludeMetrics, err = tkVoUtil.InterfaceToBool(untrustedInput["shouldIncludeMetrics"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
 		}
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.ServicesDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -129,13 +131,13 @@ func (liaison *ServicesLiaison) ReadInstalledItems(
 		liaison.servicesQueryRepo, readDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		servicesList,
 	)
@@ -148,7 +150,7 @@ func (liaison *ServicesLiaison) ReadInstallableItems(
 	if untrustedInput["name"] != nil {
 		name, err := valueObject.NewServiceName(untrustedInput["name"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -160,7 +162,7 @@ func (liaison *ServicesLiaison) ReadInstallableItems(
 	if untrustedInput["nature"] != nil {
 		nature, err := valueObject.NewServiceNature(untrustedInput["nature"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -172,7 +174,7 @@ func (liaison *ServicesLiaison) ReadInstallableItems(
 	if untrustedInput["type"] != nil {
 		itemType, err := valueObject.NewServiceType(untrustedInput["type"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err,
 			)
@@ -180,11 +182,11 @@ func (liaison *ServicesLiaison) ReadInstallableItems(
 		typePtr = &itemType
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.ServicesDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -201,13 +203,13 @@ func (liaison *ServicesLiaison) ReadInstallableItems(
 		liaison.servicesQueryRepo, readDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		servicesList,
 	)
@@ -220,7 +222,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	requiredParams := []string{"name"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -228,7 +230,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 
 	name, err := valueObject.NewServiceName(untrustedInput["name"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -238,7 +240,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["version"] != nil {
 		version, err := valueObject.NewServiceVersion(untrustedInput["version"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -250,7 +252,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["startCmd"] != nil {
 		startCmd, err := tkValueObject.NewUnixCommand(untrustedInput["startCmd"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -262,7 +264,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["startupFile"] != nil {
 		startupFile, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["startupFile"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -274,7 +276,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["workingDir"] != nil {
 		workingDir, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["workingDir"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -287,7 +289,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 		var assertOk bool
 		envs, assertOk = untrustedInput["envs"].([]valueObject.ServiceEnv)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidServiceEnvs",
 			)
@@ -299,7 +301,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 		var assertOk bool
 		portBindings, assertOk = untrustedInput["portBindings"].([]valueObject.PortBinding)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidPortBindings",
 			)
@@ -310,7 +312,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["autoStart"] != nil {
 		autoStart, err := tkVoUtil.InterfaceToBool(untrustedInput["autoStart"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"AutoStartMustBeBool",
 			)
@@ -322,7 +324,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["timeoutStartSecs"] != nil {
 		timeoutStartSecs, err := tkVoUtil.InterfaceToUint(untrustedInput["timeoutStartSecs"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"TimeoutStartSecsMustBeUint",
 			)
@@ -336,7 +338,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 			untrustedInput["autoRestart"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"AutoRestartMustBeBool",
 			)
@@ -348,7 +350,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["maxStartRetries"] != nil {
 		maxStartRetries, err := tkVoUtil.InterfaceToUint(untrustedInput["maxStartRetries"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"MaxStartRetriesMustBeUint",
 			)
@@ -360,7 +362,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["autoCreateMapping"] != nil {
 		autoCreateMapping, err = tkVoUtil.InterfaceToBool(untrustedInput["autoCreateMapping"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"AutoCreateMappingMustBeBool",
 			)
@@ -371,7 +373,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["mappingHostname"] != nil {
 		mappingHostname, err := tkValueObject.NewFqdn(untrustedInput["mappingHostname"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -383,7 +385,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 	if untrustedInput["mappingPath"] != nil {
 		mappingPath, err := valueObject.NewMappingPath(untrustedInput["mappingPath"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -397,7 +399,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 			untrustedInput["mappingUpgradeInsecureRequests"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidMappingUpgradeInsecureRequests",
 			)
@@ -407,7 +409,7 @@ func (liaison *ServicesLiaison) CreateInstallable(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -503,13 +505,13 @@ func (liaison *ServicesLiaison) CreateInstallable(
 
 		_, err = useCase.CreateScheduledTask(scheduledTaskCmdRepo, scheduledTaskCreateDto)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError,
 				err.Error(),
 			)
 		}
 
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusCreated,
 			"CreateInstallableServiceScheduled",
 		)
@@ -530,13 +532,13 @@ func (liaison *ServicesLiaison) CreateInstallable(
 		liaison.mappingCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		"InstallableServiceCreated",
 	)
@@ -548,7 +550,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	requiredParams := []string{"name", "type", "startCmd"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -556,7 +558,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 
 	name, err := valueObject.NewServiceName(untrustedInput["name"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -564,7 +566,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 
 	svcType, err := valueObject.NewServiceType(untrustedInput["type"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -572,7 +574,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 
 	startCmd, err := tkValueObject.NewUnixCommand(untrustedInput["startCmd"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -582,7 +584,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["version"] != nil {
 		version, err := valueObject.NewServiceVersion(untrustedInput["version"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -594,7 +596,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["execUser"] != nil {
 		execUser, err := tkValueObject.NewUnixUsername(untrustedInput["execUser"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -608,7 +610,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 			untrustedInput["workingDirectory"], false,
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -621,7 +623,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 		var assertOk bool
 		envs, assertOk = untrustedInput["envs"].([]valueObject.ServiceEnv)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidServiceEnvs",
 			)
@@ -633,7 +635,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 		var assertOk bool
 		portBindings, assertOk = untrustedInput["portBindings"].([]valueObject.PortBinding)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidPortBindings",
 			)
@@ -644,7 +646,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["autoStart"] != nil {
 		autoStart, err := tkVoUtil.InterfaceToBool(untrustedInput["autoStart"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"AutoStartMustBeBool",
 			)
@@ -656,7 +658,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["timeoutStartSecs"] != nil {
 		timeoutStartSecs, err := tkVoUtil.InterfaceToUint(untrustedInput["timeoutStartSecs"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"TimeoutStartSecsMustBeUint",
 			)
@@ -670,7 +672,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 			untrustedInput["autoRestart"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"AutoRestartMustBeBool",
 			)
@@ -682,7 +684,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["maxStartRetries"] != nil {
 		maxStartRetries, err := tkVoUtil.InterfaceToUint(untrustedInput["maxStartRetries"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"MaxStartRetriesMustBeUint",
 			)
@@ -694,7 +696,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["logOutputPath"] != nil {
 		logOutputPath, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["logOutputPath"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -706,7 +708,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["logErrorPath"] != nil {
 		logErrorPath, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["logErrorPath"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -718,7 +720,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["avatarUrl"] != nil {
 		avatarUrl, err := tkValueObject.NewUrl(untrustedInput["avatarUrl"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -730,7 +732,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["autoCreateMapping"] != nil {
 		autoCreateMapping, err = tkVoUtil.InterfaceToBool(untrustedInput["autoCreateMapping"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"AutoCreateMappingMustBeBool",
 			)
@@ -741,7 +743,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["mappingHostname"] != nil {
 		mappingHostname, err := tkValueObject.NewFqdn(untrustedInput["mappingHostname"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -753,7 +755,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 	if untrustedInput["mappingPath"] != nil {
 		mappingPath, err := valueObject.NewMappingPath(untrustedInput["mappingPath"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -767,7 +769,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 			untrustedInput["mappingUpgradeInsecureRequests"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"InvalidMappingUpgradeInsecureRequests",
 			)
@@ -777,7 +779,7 @@ func (liaison *ServicesLiaison) CreateCustom(
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -798,13 +800,13 @@ func (liaison *ServicesLiaison) CreateCustom(
 		liaison.mappingCmdRepo, liaison.activityRecordCmdRepo, createCustomDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated,
 		"CustomServiceCreated",
 	)
@@ -814,7 +816,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	requiredParams := []string{"name"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -822,7 +824,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 
 	name, err := valueObject.NewServiceName(untrustedInput["name"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -832,7 +834,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["type"] != nil {
 		svcType, err := valueObject.NewServiceType(untrustedInput["type"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -844,7 +846,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["startCmd"] != nil {
 		startCmd, err := tkValueObject.NewUnixCommand(untrustedInput["startCmd"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -856,7 +858,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["status"] != nil {
 		status, err := valueObject.NewServiceStatus(untrustedInput["status"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -868,7 +870,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["version"] != nil {
 		version, err := valueObject.NewServiceVersion(untrustedInput["version"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -880,7 +882,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["envs"] != nil {
 		parsedEnvs, assertOk := untrustedInput["envs"].([]valueObject.ServiceEnv)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"EnvsMustBeServiceEnvArray",
 			)
@@ -892,7 +894,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if _, exists := untrustedInput["portBindings"]; exists {
 		parsedPortBindings, assertOk := untrustedInput["portBindings"].([]valueObject.PortBinding)
 		if !assertOk {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				"PortBindingsMustBePortBindingArray",
 			)
@@ -906,7 +908,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 			untrustedInput["workingDirectory"], false,
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -918,7 +920,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["startupFile"] != nil {
 		startupFile, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["startupFile"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -930,7 +932,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["autoStart"] != nil {
 		autoStart, err := tkVoUtil.InterfaceToBool(untrustedInput["autoStart"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -942,7 +944,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["autoRestart"] != nil {
 		autoRestart, err := tkVoUtil.InterfaceToBool(untrustedInput["autoRestart"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -954,7 +956,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["timeoutStartSecs"] != nil {
 		timeoutStartSecs, err := tkVoUtil.InterfaceToUint(untrustedInput["timeoutStartSecs"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -966,7 +968,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["maxStartRetries"] != nil {
 		maxStartRetries, err := tkVoUtil.InterfaceToUint(untrustedInput["maxStartRetries"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -978,7 +980,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["logOutputPath"] != nil {
 		logOutputPath, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["logOutputPath"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -990,7 +992,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["logErrorPath"] != nil {
 		logErrorPath, err := tkValueObject.NewUnixAbsoluteFilePath(untrustedInput["logErrorPath"], false)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -1002,7 +1004,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 	if untrustedInput["avatarUrl"] != nil {
 		avatarUrl, err := tkValueObject.NewUrl(untrustedInput["avatarUrl"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError,
 				err.Error(),
 			)
@@ -1012,7 +1014,7 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -1030,13 +1032,13 @@ func (liaison *ServicesLiaison) Update(untrustedInput map[string]any) tkPresenta
 		liaison.mappingCmdRepo, liaison.activityRecordCmdRepo, updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"ServiceUpdated",
 	)
@@ -1046,7 +1048,7 @@ func (liaison *ServicesLiaison) Delete(untrustedInput map[string]any) tkPresenta
 	requiredParams := []string{"name"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -1054,7 +1056,7 @@ func (liaison *ServicesLiaison) Delete(untrustedInput map[string]any) tkPresenta
 
 	name, err := valueObject.NewServiceName(untrustedInput["name"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError,
 			err.Error(),
 		)
@@ -1062,7 +1064,7 @@ func (liaison *ServicesLiaison) Delete(untrustedInput map[string]any) tkPresenta
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -1074,13 +1076,13 @@ func (liaison *ServicesLiaison) Delete(untrustedInput map[string]any) tkPresenta
 		liaison.mappingCmdRepo, liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError,
 			err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess,
 		"ServiceDeleted",
 	)

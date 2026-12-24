@@ -13,6 +13,7 @@ import (
 	layoutLogin "github.com/goinfinite/os/src/presentation/ui/layout/login"
 	presenterHelper "github.com/goinfinite/os/src/presentation/ui/presenter/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	"github.com/labstack/echo/v4"
 )
 
@@ -22,7 +23,7 @@ type LoginPresenter struct {
 
 func NewLoginPresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *LoginPresenter {
 	return &LoginPresenter{
 		accountLiaison: liaison.NewAccountLiaison(persistentDbSvc, trailDbSvc),

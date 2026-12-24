@@ -1,6 +1,6 @@
 [tools]
 # Production
-go = "1.27.2"
+go = "1.27.5"
 
 # Development
 "npm:@biomejs/biome" = "latest"
@@ -8,6 +8,7 @@ go = "1.27.2"
 golangci-lint = "latest"
 staticcheck = "latest"
 "go:golang.org/x/tools/gopls" = "latest"
+"go:github.com/securego/gosec/v2/cmd/gosec" = "latest"
 uv = "latest"
 semgrep = "latest"
 shellcheck = "latest"

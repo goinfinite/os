@@ -8,7 +8,9 @@ test.describe("overview", () => {
     await expect(page.locator("#terminal-sessions")).toBeVisible();
     await expect(page.locator("#system-info")).toBeVisible();
     await expect(page.locator("#resource-usage")).toBeVisible();
-    await expect(page.locator("#cpuAndMemoryUsageChart svg")).toBeVisible();
+    await expect(
+      page.locator('#resource-usage [role="img"] svg'),
+    ).toBeVisible();
     await expect(page.locator("#installed-services-table")).toBeVisible();
     await expect(page.locator("#terminal-sessions-table")).toBeVisible();
     await expect(page.locator("#marketplace-items-table")).toBeVisible();

@@ -23,10 +23,10 @@ func PersistentDatabaseService() *internalDbInfra.PersistentDatabaseService {
 	return persistentDbSvc
 }
 
-func TrailDatabaseService() *internalDbInfra.TrailDatabaseService {
-	trailDbSvc, err := internalDbInfra.NewTrailDatabaseService()
+func TrailDatabaseService() *tkInfraDb.TrailDatabaseService {
+	trailDbSvc, err := tkInfraDb.NewTrailDatabaseService([]any{})
 	if err != nil {
-		panic("TrailDatabaseConnectionError:" + err.Error())
+		panic("TrailDatabaseConnectionError: " + err.Error())
 	}
 
 	return trailDbSvc

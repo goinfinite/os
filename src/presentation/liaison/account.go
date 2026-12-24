@@ -1,15 +1,17 @@
 package liaison
 
 import (
+	tkInfraActivityRecord "github.com/goinfinite/tk/src/infra/activityRecord"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 
 	"github.com/goinfinite/os/src/domain/dto"
 	"github.com/goinfinite/os/src/domain/useCase"
 	"github.com/goinfinite/os/src/domain/valueObject"
 	accountInfra "github.com/goinfinite/os/src/infra/account"
-	activityRecordInfra "github.com/goinfinite/os/src/infra/activityRecord"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	liaisonHelper "github.com/goinfinite/os/src/presentation/liaison/helper"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
 )
@@ -18,18 +20,18 @@ type AccountLiaison struct {
 	persistentDbSvc       *internalDbInfra.PersistentDatabaseService
 	accountQueryRepo      *accountInfra.AccountQueryRepo
 	accountCmdRepo        *accountInfra.AccountCmdRepo
-	activityRecordCmdRepo *activityRecordInfra.ActivityRecordCmdRepo
+	activityRecordCmdRepo *tkInfraActivityRecord.ActivityRecordCmdRepo
 }
 
 func NewAccountLiaison(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *AccountLiaison {
 	return &AccountLiaison{
 		persistentDbSvc:       persistentDbSvc,
 		accountQueryRepo:      accountInfra.NewAccountQueryRepo(persistentDbSvc),
 		accountCmdRepo:        accountInfra.NewAccountCmdRepo(persistentDbSvc),
-		activityRecordCmdRepo: activityRecordInfra.NewActivityRecordCmdRepo(trailDbSvc),
+		activityRecordCmdRepo: tkInfraActivityRecord.NewActivityRecordCmdRepo(trailDbSvc),
 	}
 }
 
@@ -42,7 +44,7 @@ func (liaison *AccountLiaison) Read(untrustedInput map[string]any) tkPresentatio
 	if untrustedInput["accountId"] != nil {
 		id, err := tkValueObject.NewAccountId(untrustedInput["accountId"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -53,7 +55,7 @@ func (liaison *AccountLiaison) Read(untrustedInput map[string]any) tkPresentatio
 	if untrustedInput["username"] != nil {
 		username, err := valueObject.NewUsername(untrustedInput["username"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
@@ -67,17 +69,17 @@ func (liaison *AccountLiaison) Read(untrustedInput map[string]any) tkPresentatio
 			untrustedInput["shouldIncludeSecureAccessPublicKeys"],
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err,
 			)
 		}
 	}
 
-	requestPagination, err := tkPresentation.PaginationParser(
+	requestPagination, err := tkPresentation.PaginationDtoParser(
 		useCase.AccountsDefaultPagination, untrustedInput,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -91,12 +93,12 @@ func (liaison *AccountLiaison) Read(untrustedInput map[string]any) tkPresentatio
 
 	accountsList, err := useCase.ReadAccounts(liaison.accountQueryRepo, readRequestDto)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, accountsList,
 	)
 }
@@ -105,21 +107,21 @@ func (liaison *AccountLiaison) Create(untrustedInput map[string]any) tkPresentat
 	requiredParams := []string{"username", "password"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	username, err := valueObject.NewUsername(untrustedInput["username"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	password, err := tkValueObject.NewPassword(untrustedInput["password"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -128,7 +130,7 @@ func (liaison *AccountLiaison) Create(untrustedInput map[string]any) tkPresentat
 	if untrustedInput["isSuperAdmin"] != nil {
 		isSuperAdmin, err = tkVoUtil.InterfaceToBool(untrustedInput["isSuperAdmin"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -136,7 +138,7 @@ func (liaison *AccountLiaison) Create(untrustedInput map[string]any) tkPresentat
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -150,12 +152,12 @@ func (liaison *AccountLiaison) Create(untrustedInput map[string]any) tkPresentat
 		liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, "AccountCreated",
 	)
 }
@@ -174,7 +176,7 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 	if untrustedInput["accountId"] != nil {
 		accountId, err := tkValueObject.NewAccountId(untrustedInput["accountId"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -185,7 +187,7 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 	if untrustedInput["accountUsername"] != nil {
 		accountUsername, err := valueObject.NewUsername(untrustedInput["accountUsername"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -196,7 +198,7 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 	if untrustedInput["password"] != nil && untrustedInput["password"] != "" {
 		password, err := tkValueObject.NewPassword(untrustedInput["password"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -207,7 +209,7 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 	if untrustedInput["isSuperAdmin"] != nil {
 		isSuperAdmin, err := tkVoUtil.InterfaceToBool(untrustedInput["isSuperAdmin"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -218,7 +220,7 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 	if untrustedInput["shouldUpdateApiKey"] != nil {
 		shouldUpdateApiKey, err := tkVoUtil.InterfaceToBool(untrustedInput["shouldUpdateApiKey"])
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -227,7 +229,7 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -243,11 +245,11 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 			liaison.activityRecordCmdRepo, updateDto,
 		)
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 			)
 		}
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusSuccess, newKey,
 		)
 	}
@@ -257,12 +259,12 @@ func (liaison *AccountLiaison) Update(untrustedInput map[string]any) tkPresentat
 		liaison.activityRecordCmdRepo, updateDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "AccountUpdated",
 	)
 }
@@ -275,21 +277,21 @@ func (liaison *AccountLiaison) Delete(untrustedInput map[string]any) tkPresentat
 	requiredParams := []string{"accountId"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	accountId, err := tkValueObject.NewAccountId(untrustedInput["accountId"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -301,12 +303,12 @@ func (liaison *AccountLiaison) Delete(untrustedInput map[string]any) tkPresentat
 		liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "AccountDeleted",
 	)
 }
@@ -317,14 +319,14 @@ func (liaison *AccountLiaison) CreateSecureAccessPublicKey(
 	requiredParams := []string{"accountId", "content"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	keyContent, err := valueObject.NewSecureAccessPublicKeyContent(untrustedInput["content"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -333,7 +335,7 @@ func (liaison *AccountLiaison) CreateSecureAccessPublicKey(
 	if err != nil {
 		keyName, err = keyContent.ReadOnlyKeyName()
 		if err != nil {
-			return tkPresentation.NewLiaisonResponseNoMessage(
+			return sharedHelper.NewLiaisonResponseNoMessage(
 				tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 			)
 		}
@@ -341,14 +343,14 @@ func (liaison *AccountLiaison) CreateSecureAccessPublicKey(
 
 	accountId, err := tkValueObject.NewAccountId(untrustedInput["accountId"])
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -361,12 +363,12 @@ func (liaison *AccountLiaison) CreateSecureAccessPublicKey(
 		liaison.accountCmdRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusCreated, "SecureAccessPublicKeyCreated",
 	)
 }
@@ -377,7 +379,7 @@ func (liaison *AccountLiaison) DeleteSecureAccessPublicKey(
 	requiredParams := []string{"secureAccessPublicKeyId"}
 	err := tkPresentation.RequiredParamsInspector(untrustedInput, requiredParams)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -386,14 +388,14 @@ func (liaison *AccountLiaison) DeleteSecureAccessPublicKey(
 		untrustedInput["secureAccessPublicKeyId"],
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
 
 	operatorAccountId, operatorIpAddress, err := liaisonHelper.ReadOperatorContext(untrustedInput)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusUserError, err.Error(),
 		)
 	}
@@ -407,12 +409,12 @@ func (liaison *AccountLiaison) DeleteSecureAccessPublicKey(
 		liaison.activityRecordCmdRepo, deleteDto,
 	)
 	if err != nil {
-		return tkPresentation.NewLiaisonResponseNoMessage(
+		return sharedHelper.NewLiaisonResponseNoMessage(
 			tkPresentation.LiaisonResponseStatusInfraError, err.Error(),
 		)
 	}
 
-	return tkPresentation.NewLiaisonResponseNoMessage(
+	return sharedHelper.NewLiaisonResponseNoMessage(
 		tkPresentation.LiaisonResponseStatusSuccess, "SecureAccessPublicKeyDeleted",
 	)
 }

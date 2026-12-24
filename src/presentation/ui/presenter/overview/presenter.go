@@ -25,7 +25,7 @@ import (
 type OverviewPresenter struct {
 	persistentDbSvc        *internalDbInfra.PersistentDatabaseService
 	transientDbSvc         *tkInfraDb.TransientDatabaseService
-	trailDbSvc             *internalDbInfra.TrailDatabaseService
+	trailDbSvc             *tkInfraDb.TrailDatabaseService
 	marketplacePresenter   *presenterMarketplace.MarketplacePresenter
 	servicesLiaison        *liaison.ServicesLiaison
 	terminalSessionLiaison *liaison.TerminalSessionLiaison
@@ -34,7 +34,7 @@ type OverviewPresenter struct {
 func NewOverviewPresenter(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *OverviewPresenter {
 	return &OverviewPresenter{
 		persistentDbSvc:        persistentDbSvc,

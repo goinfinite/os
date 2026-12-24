@@ -84,7 +84,7 @@ features:
   platform:
     - scope: unit
       level: standard
-      run: go test ./src/infra/activityRecord/... ./src/infra/helper/... ./src/infra/internalSetup/...
+      run: go test ./src/infra/helper/... ./src/infra/internalSetup/...
       provisional: true
   runtime:
     - scope: cli

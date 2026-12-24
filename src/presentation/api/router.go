@@ -1,7 +1,6 @@
 package api
 
 import (
-	_ "embed"
 	"net/http"
 	"net/url"
 	"os"
@@ -10,25 +9,22 @@ import (
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	apiController "github.com/goinfinite/os/src/presentation/api/controller"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
-	"github.com/labstack/echo/v4"
-	echoSwagger "github.com/swaggo/echo-swagger"
-
-	_ "github.com/goinfinite/os/src/presentation/api/docs"
 	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
+	"github.com/labstack/echo/v4"
 )
 
 type Router struct {
 	baseRoute       *echo.Group
 	transientDbSvc  *tkInfraDb.TransientDatabaseService
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 }
 
 func NewRouter(
 	baseRoute *echo.Group,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *Router {
 	return &Router{
 		baseRoute:       baseRoute,
@@ -36,24 +32,6 @@ func NewRouter(
 		persistentDbSvc: persistentDbSvc,
 		trailDbSvc:      trailDbSvc,
 	}
-}
-
-func (router Router) swaggerRoute() {
-	swaggerGroup := router.baseRoute.Group("/swagger")
-	swaggerGroup.GET("/", func(echoContext echo.Context) error {
-		baseHref, assertOk := echoContext.Get("baseHref").(string)
-		if !assertOk {
-			return echoContext.NoContent(http.StatusInternalServerError)
-		}
-
-		requestPath := echoContext.Request().URL.Path
-		indexPath := baseHref + strings.TrimPrefix(requestPath, "/") + "index.html"
-
-		return echoContext.Redirect(http.StatusMovedPermanently, indexPath)
-	})
-	// KnownIssue: echo-swagger forces double slashes on / path.
-	// @see https://github.com/swaggo/echo-swagger/pull/127
-	swaggerGroup.GET("/*", echoSwagger.WrapHandler)
 }
 
 func (router Router) authRoutes() {

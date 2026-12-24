@@ -4,11 +4,10 @@ import (
 	"encoding/json"
 	"log/slog"
 
-	_ "github.com/goinfinite/os/src/domain/dto"
-	_ "github.com/goinfinite/os/src/domain/entity"
 	"github.com/goinfinite/os/src/domain/repository"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/gorilla/websocket"
 	"github.com/labstack/echo/v4"
@@ -21,7 +20,7 @@ type TerminalSessionController struct {
 
 func NewTerminalSessionController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *TerminalSessionController {
 	return &TerminalSessionController{
 		terminalSessionLiaison: liaison.NewTerminalSessionLiaison(
@@ -49,21 +48,6 @@ const (
 
 var terminalSessionWsUpgrader = websocket.Upgrader{}
 
-// ReadTerminalSessions	 godoc
-// @Summary      ReadTerminalSessions
-// @Description  List terminal sessions visible to the operator. Normal accounts see their own sessions. Super-admins see every account and may filter with accountId.
-// @Tags         terminal-session
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        id query  string  false  "TerminalSessionId"
-// @Param        accountId query  uint  false  "AccountId (super-admin only)"
-// @Param        pageNumber query  uint  false  "PageNumber (Pagination)"
-// @Param        itemsPerPage query  uint  false  "ItemsPerPage (Pagination)"
-// @Param        sortBy query  string  false  "SortBy (Pagination)"
-// @Param        sortDirection query  string  false  "SortDirection (Pagination)"
-// @Success      200 {object} dto.ReadTerminalSessionsResponse
-// @Router       /v1/terminal-sessions/ [get]
 func (controller *TerminalSessionController) Read(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -75,16 +59,6 @@ func (controller *TerminalSessionController) Read(echoContext echo.Context) erro
 	)
 }
 
-// CreateTerminalSession	 godoc
-// @Summary      CreateTerminalSession
-// @Description  Create a terminal session. The working directory must exist. The account cap is thirty sessions.
-// @Tags         terminal-session
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        createTerminalSessionDto  body  dto.CreateTerminalSession  true  "command is optional."
-// @Success      201 {object} entity.TerminalSession
-// @Router       /v1/terminal-sessions/ [post]
 func (controller *TerminalSessionController) Create(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -96,17 +70,6 @@ func (controller *TerminalSessionController) Create(echoContext echo.Context) er
 	)
 }
 
-// UpdateTerminalSession	 godoc
-// @Summary      UpdateTerminalSession
-// @Description  Rename a terminal session. An empty name clears it and falls back to the generated label. The name lives and dies with the session.
-// @Tags         terminal-session
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        id  path  string  true  "TerminalSessionId to update."
-// @Param        updateTerminalSessionDto  body  dto.UpdateTerminalSession  true  "Only id and name are required. An empty name clears it."
-// @Success      200 {object} object{} "TerminalSessionUpdated"
-// @Router       /v1/terminal-sessions/{id}/ [put]
 func (controller *TerminalSessionController) Update(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -118,16 +81,6 @@ func (controller *TerminalSessionController) Update(echoContext echo.Context) er
 	)
 }
 
-// DeleteTerminalSession	 godoc
-// @Summary      DeleteTerminalSession
-// @Description  Kill a terminal session.
-// @Tags         terminal-session
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        id  path  string  true  "TerminalSessionId to delete."
-// @Success      200 {object} object{} "TerminalSessionDeleted"
-// @Router       /v1/terminal-sessions/{id}/ [delete]
 func (controller *TerminalSessionController) Delete(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -222,16 +175,6 @@ func (controller *TerminalSessionController) pumpTerminalOutput(
 	}
 }
 
-// AttachTerminalSession	 godoc
-// @Summary      AttachTerminalSession
-// @Description  Upgrade to WebSocket and attach to a terminal session. Binary frames carry terminal bytes in both directions. Text frames carry JSON control messages. The client sends {"type":"resize","cols":N,"rows":N}. The server sends {"type":"ready"}, {"type":"exit"} or {"type":"error"}.
-// @Tags         terminal-session
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        id  path  string  true  "TerminalSessionId to attach."
-// @Success      101 {string} string "SwitchingProtocols"
-// @Router       /v1/terminal-sessions/{id}/attach/ [get]
 func (controller *TerminalSessionController) Attach(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {

@@ -32,14 +32,14 @@ type Router struct {
 	baseRoute       *echo.Group
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService
 	transientDbSvc  *tkInfraDb.TransientDatabaseService
-	trailDbSvc      *internalDbInfra.TrailDatabaseService
+	trailDbSvc      *tkInfraDb.TrailDatabaseService
 }
 
 func NewRouter(
 	baseRoute *echo.Group,
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *Router {
 	return &Router{
 		baseRoute:       baseRoute,

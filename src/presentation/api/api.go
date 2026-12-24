@@ -10,31 +10,12 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 )
 
-// @title			OsApi
-// @version			0.3.5
-// @description		Infinite OS API
-// @termsOfService	https://goinfinite.net/tos/
-
-// @contact.name	Infinite Engineering
-// @contact.url		https://goinfinite.net/
-// @contact.email	eng+swagger@goinfinite.net
-
-// @license.name  Eclipse Public License v2.0
-// @license.url   https://www.eclipse.org/legal/epl-2.0/
-
-// @securityDefinitions.apikey	Bearer
-// @in 							header
-// @name						Authorization
-// @description					Type "Bearer" + JWT token or API key.
-
-// @host		localhost:1618
-// @BasePath	/api
 func ApiInit(
 	echoInstance *echo.Echo,
 	apiBasePath string,
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
 	transientDbSvc *tkInfraDb.TransientDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) {
 	baseRoute := echoInstance.Group(apiBasePath)
 

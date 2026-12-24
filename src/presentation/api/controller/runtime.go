@@ -9,7 +9,9 @@ import (
 	"github.com/goinfinite/os/src/domain/valueObject"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	sharedHelper "github.com/goinfinite/os/src/presentation/shared/helper"
 	tkVoUtil "github.com/goinfinite/tk/src/domain/valueObject/util"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/labstack/echo/v4"
 )
@@ -21,7 +23,7 @@ type RuntimeController struct {
 
 func NewRuntimeController(
 	persistentDbService *internalDbInfra.PersistentDatabaseService,
-	trailDbService *internalDbInfra.TrailDatabaseService,
+	trailDbService *tkInfraDb.TrailDatabaseService,
 ) *RuntimeController {
 	return &RuntimeController{
 		runtimeLiaison: liaison.NewRuntimeLiaison(persistentDbService, trailDbService),
@@ -29,16 +31,6 @@ func NewRuntimeController(
 	}
 }
 
-// ReadPhpConfigs godoc
-// @Summary      ReadPhpConfigs
-// @Description  Get php version, modules and settings for a hostname.
-// @Tags         runtime
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        hostname 	  path   string  true  "Hostname"
-// @Success      200 {object} entity.PhpConfigs
-// @Router       /v1/runtime/php/{hostname}/ [get]
 func (controller *RuntimeController) ReadPhpConfigs(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -174,19 +166,6 @@ func (controller *RuntimeController) parsePhpSettings(rawPhpSettings any) (
 	return settings, nil
 }
 
-// UpdatePhpConfigs godoc
-// @Summary      UpdatePhpConfigs
-// @Description  Update php version, modules and settings for a hostname.
-// @Tags         runtime
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        hostname 	  path   string  true  "Hostname"
-// @Param        updatePhpConfigsRequest	body dto.UpdatePhpConfigsRequest	true	"modules and settings are optional."
-// @Success      200 {object} object{} "PhpConfigsUpdated"
-// @Success      201 {object} dto.UpdatePhpConfigsResponse "PhpModuleUpdateScheduled"
-// @Success      207 {object} dto.UpdatePhpConfigsResponse "PhpModuleParsingFailuresReported"
-// @Router       /v1/runtime/php/{hostname}/ [put]
 func (controller *RuntimeController) UpdatePhpConfigs(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
@@ -206,7 +185,7 @@ func (controller *RuntimeController) UpdatePhpConfigs(echoContext echo.Context) 
 		if err != nil {
 			return tkPresentation.LiaisonApiResponseEmitter(
 				echoContext,
-				tkPresentation.NewLiaisonResponseNoMessage(
+				sharedHelper.NewLiaisonResponseNoMessage(
 					tkPresentation.LiaisonResponseStatusUserError, err,
 				),
 			)
@@ -219,16 +198,6 @@ func (controller *RuntimeController) UpdatePhpConfigs(echoContext echo.Context) 
 	)
 }
 
-// RunPhpCommand godoc
-// @Summary      RunPhpCommand
-// @Description  Run a php command as the webserver user for a given hostname. <br />CAUTION: This endpoint allows for arbitrary code execution (ACE) and is therefore disabled by default. <br />To enable this endpoint, set the "ENABLE_API_RUNTIME_PHP_RUN_CMD" environment variable to "true" when starting the API/container.<br />Only super admin accounts can use this endpoint.
-// @Tags         runtime
-// @Accept       json
-// @Produce      json
-// @Security     Bearer
-// @Param        runPhpCmdDto	body dto.RunPhpCommandRequest	true	"Hostname and command are required. Timeout is optional."
-// @Success      200 {object} dto.RunPhpCommandResponse
-// @Router       /v1/runtime/php/run/ [post]
 func (controller *RuntimeController) RunPhpCommand(echoContext echo.Context) error {
 	requestData, err := controller.inputReader.Reader(echoContext)
 	if err != nil {

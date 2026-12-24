@@ -1,10 +1,9 @@
 package apiController
 
 import (
-	_ "github.com/goinfinite/os/src/domain/dto"
-	_ "github.com/goinfinite/os/src/domain/entity"
 	internalDbInfra "github.com/goinfinite/os/src/infra/internalDatabase"
 	"github.com/goinfinite/os/src/presentation/liaison"
+	tkInfraDb "github.com/goinfinite/tk/src/infra/db"
 	tkPresentation "github.com/goinfinite/tk/src/presentation"
 	"github.com/labstack/echo/v4"
 )
@@ -16,7 +15,7 @@ type AuthenticationController struct {
 
 func NewAuthenticationController(
 	persistentDbSvc *internalDbInfra.PersistentDatabaseService,
-	trailDbSvc *internalDbInfra.TrailDatabaseService,
+	trailDbSvc *tkInfraDb.TrailDatabaseService,
 ) *AuthenticationController {
 	return &AuthenticationController{
 		authenticationLiaison: liaison.NewAuthenticationLiaison(
@@ -26,16 +25,6 @@ func NewAuthenticationController(
 	}
 }
 
-// CreateSessionTokenWithCredentials godoc
-// @Summary      CreateSessionTokenWithCredentials
-// @Description  Create a new session token with the provided credentials.
-// @Tags         auth
-// @Accept       json
-// @Produce      json
-// @Param        createSessionToken body dto.CreateSessionToken true "CreateSessionToken"
-// @Success      200 {object} entity.AccessToken
-// @Failure      401 {object} string
-// @Router       /v1/auth/login/ [post]
 func (controller *AuthenticationController) Login(echoContext echo.Context) error {
 	requestData, requestParsingErr := controller.inputReader.Reader(echoContext)
 	if requestParsingErr != nil {
