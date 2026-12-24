@@ -20,8 +20,8 @@ tests/ui/browser/storageState.json
 # Local notes and tooling.
 tmp/
 TODO.md
+.agents
 .agents/
 .memory/
 opencode.json
-.claude/
 .ignore
