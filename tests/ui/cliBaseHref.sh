@@ -34,6 +34,23 @@ assertEquals "${apiBaseUrl}${proxyBaseHref}api/swagger/index.html" "${proxiedSwa
 swaggerIndexHtml="$(osBash "curl -sk ${apiBaseUrl}/api/swagger/index.html")"
 assertContains "${swaggerIndexHtml}" "Swagger UI" "swagger index serves the documentation"
 
+swaggerIndexContentType="$(osBash "curl -sk -o /dev/null -w '%{content_type}' ${apiBaseUrl}/api/swagger/index.html")"
+assertEquals "text/html; charset=utf-8" "${swaggerIndexContentType}" "swagger index uses HTML content type"
+
+swaggerDocJson="$(osBash "curl -sk ${apiBaseUrl}/api/swagger/doc.json")"
+assertContains "${swaggerDocJson}" '"title": "OsApi"' "swagger JSON spec is served"
+assertContains "${swaggerDocJson}" '"/v1/database/{dbType}/user/"' "swagger JSON spec documents the database user route without dbName in the path"
+
+swaggerDocJsonContentType="$(osBash "curl -sk -o /dev/null -w '%{content_type}' ${apiBaseUrl}/api/swagger/doc.json")"
+assertEquals "application/json; charset=utf-8" "${swaggerDocJsonContentType}" "swagger JSON spec uses JSON content type"
+
+swaggerDocYaml="$(osBash "curl -sk ${apiBaseUrl}/api/swagger/doc.yaml")"
+assertContains "${swaggerDocYaml}" '  /v1/database/{dbType}/user/:' "swagger YAML spec documents the database user route without dbName in the path"
+assertContains "${swaggerDocYaml}" 'basePath: /api' "swagger YAML spec is served"
+
+swaggerDocYamlContentType="$(osBash "curl -sk -o /dev/null -w '%{content_type}' ${apiBaseUrl}/api/swagger/doc.yaml")"
+assertEquals "text/plain; charset=utf-8" "${swaggerDocYamlContentType}" "swagger YAML spec uses plain-text content type"
+
 swaggerTrailingSlashRedirect="$(osBash "curl -sk -o /dev/null -w '%{redirect_url}' ${apiBaseUrl}/api/swagger")"
 assertEquals "${apiBaseUrl}/api/swagger/" "${swaggerTrailingSlashRedirect}" "api path without trailing slash is normalized"
 
