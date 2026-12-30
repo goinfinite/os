@@ -439,8 +439,8 @@ func (repo *MappingCmdRepo) Create(
 		return mappingId, errors.New("RecreateMappingFileError: " + err.Error())
 	}
 
-	err = NewVirtualHostHelpers().ValidateWebServerConfig()
-	if err != nil {
+	validationErr := NewVirtualHostHelpers().ValidateWebServerConfig()
+	if validationErr != nil {
 		err = repo.persistentDbSvc.Handler.Delete(&mappingModel).Error
 		if err != nil {
 			return mappingId, err
@@ -450,6 +450,8 @@ func (repo *MappingCmdRepo) Create(
 		if err != nil {
 			return mappingId, errors.New("RecreateMappingFileError: " + err.Error())
 		}
+
+		return 0, validationErr
 	}
 
 	return mappingId, NewVirtualHostHelpers().ReloadWebServer()
@@ -707,6 +709,25 @@ func (repo *MappingCmdRepo) RecreateSecurityRuleFiles() error {
 	return nil
 }
 
+func (repo *MappingCmdRepo) removeSecurityRuleFiles(
+	ruleId valueObject.MappingSecurityRuleId,
+) error {
+	toRemoveFilePaths := []string{
+		infraEnvs.MappingsSecurityRulesConfDir + "/" +
+			ruleId.String() + ".global.conf",
+		infraEnvs.MappingsSecurityRulesConfDir + "/" +
+			ruleId.String() + ".embeddable.conf",
+	}
+	for _, toRemoveFilePath := range toRemoveFilePaths {
+		err := os.Remove(toRemoveFilePath)
+		if err != nil {
+			return errors.New("RemoveSecurityRuleFileError: " + err.Error())
+		}
+	}
+
+	return nil
+}
+
 func (repo *MappingCmdRepo) CreateSecurityRule(
 	createDto dto.CreateMappingSecurityRule,
 ) (ruleId valueObject.MappingSecurityRuleId, err error) {
@@ -767,17 +788,19 @@ func (repo *MappingCmdRepo) CreateSecurityRule(
 		return ruleId, errors.New("RecreateMappingSecurityRuleFileError: " + err.Error())
 	}
 
-	err = NewVirtualHostHelpers().ValidateWebServerConfig()
-	if err != nil {
+	validationErr := NewVirtualHostHelpers().ValidateWebServerConfig()
+	if validationErr != nil {
 		err = repo.persistentDbSvc.Handler.Delete(&securityRuleModel).Error
 		if err != nil {
 			return ruleId, err
 		}
 
-		err = repo.recreateSecurityRuleFile(ruleId)
+		err = repo.removeSecurityRuleFiles(ruleId)
 		if err != nil {
-			return ruleId, errors.New("RecreateMappingSecurityRuleFileError: " + err.Error())
+			return ruleId, err
 		}
+
+		return 0, validationErr
 	}
 
 	return ruleId, NewVirtualHostHelpers().ReloadWebServer()
@@ -896,15 +919,9 @@ func (repo *MappingCmdRepo) DeleteSecurityRule(
 		return err
 	}
 
-	toRemoveFilePaths := []string{
-		infraEnvs.MappingsSecurityRulesConfDir + "/" + ruleEntity.Id.String() + ".global.conf",
-		infraEnvs.MappingsSecurityRulesConfDir + "/" + ruleEntity.Id.String() + ".embeddable.conf",
-	}
-	for _, toRemoveFilePath := range toRemoveFilePaths {
-		err = os.Remove(toRemoveFilePath)
-		if err != nil {
-			return errors.New("RemoveSecurityRuleFileError: " + err.Error())
-		}
+	err = repo.removeSecurityRuleFiles(ruleEntity.Id)
+	if err != nil {
+		return err
 	}
 
 	return NewVirtualHostHelpers().ReloadWebServer()

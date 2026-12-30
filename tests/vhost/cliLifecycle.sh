@@ -43,6 +43,20 @@ assertCliExitCode 0 "delete mapping exit code"
 osCliCapture vhost mapping get -n "${vhostHostname}"
 assertCliJq '.body.virtualHostWithMappings[0].mappings | length == 0' "deleted mapping is absent"
 
+osCliCapture vhost mapping create -n "${vhostHostname}" -p /broken \
+	-t static-files -s 999999
+assertCliStatus infraError "mapping with missing security rule fails validation"
+assertCliExitCode 69 "mapping with missing security rule exit code"
+osCliCapture vhost mapping get -n "${vhostHostname}"
+failedMappingCheck='.body.virtualHostWithMappings[0].mappings'
+failedMappingCheck+=' | map(select(.path == "/broken")) | length == 0'
+assertCliJq "${failedMappingCheck}" "failed mapping is rolled back"
+mappingConfPath="/app/conf/nginx/mapping/${vhostHostname}.conf"
+assertCommandSucceeds "failed mapping config file exists" \
+	osBash "test -f ${mappingConfPath}"
+assertCommandSucceeds "failed mapping is removed from config" \
+	osBash "! grep -q '/broken' ${mappingConfPath}"
+
 osCliCapture vhost delete -n "${vhostHostname}"
 assertCliStatus success "delete virtual host"
 assertCliExitCode 0 "delete virtual host exit code"
