@@ -19,6 +19,7 @@ docs: document read-path IP policy
 chore: update local tooling configuration
 fix(vhost): return validation errors after rollback
 fix(ui): move table JSONScript elements into cells
+feat(ui): support more file editor formats
 
 0.3.5 - 2026/09/17
 feat(terminal): add persistent terminal sessions backed by tmux

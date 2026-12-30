@@ -77,7 +77,12 @@ UiToolset.RegisterAlpineState(() => {
     codeEditorSupportedMimeTypes: [
       "application/javascript",
       "application/json",
+      "application/pem-certificate-chain",
       "application/pgp-keys",
+      "application/sql",
+      "application/toml",
+      "application/x-latex",
+      "application/x-sh",
       "application/x-httpd-php",
       "application/x-c",
       "application/x-c++",
@@ -107,44 +112,117 @@ UiToolset.RegisterAlpineState(() => {
       "application/x-vcard",
       "application/x-yaml",
       "application/x-x509-ca-cert",
-      "application/xhtml+xml",
       "application/xml",
+      "application/yaml",
       "generic",
-      "image/svg+xml",
       "message/http",
-      "text/css",
-      "text/csv",
-      "text/html",
-      "text/javascript",
-      "text/plain",
-      "text/x-c",
-      "text/x-c++",
-      "text/x-csrc",
-      "text/x-dart",
-      "text/x-go",
-      "text/x-groovy",
-      "text/x-haskell",
-      "text/x-java",
-      "text/x-javascript",
-      "text/x-lua",
-      "text/x-makefile",
-      "text/x-pascal",
-      "text/x-perl",
-      "text/x-php",
-      "text/x-python",
-      "text/x-r",
-      "text/x-ruby",
-      "text/x-sass",
-      "text/x-scala",
-      "text/x-scss",
-      "text/x-shellscript",
-      "text/x-sql",
-      "text/x-tcl",
-      "text/x-tex",
-      "text/x-vbscript",
-      "text/x-vcard",
-      "text/x-yaml",
     ],
+    codeEditorLanguageByExtension: {
+      astro: "astro",
+      bat: "batchfile",
+      bash: "sh",
+      c: "c_cpp",
+      cfg: "apache_conf",
+      cmake: "cmake",
+      crt: "text",
+      cs: "csharp",
+      csr: "text",
+      css: "css",
+      csv: "csv",
+      cpp: "c_cpp",
+      dart: "dart",
+      django: "django",
+      dockerfile: "dockerfile",
+      ejs: "ejs",
+      elixir: "elixir",
+      fs: "fsharp",
+      gcode: "gcode",
+      go: "golang",
+      graphql: "graphqlschema",
+      groovy: "groovy",
+      haml: "haml",
+      handlebars: "handlebars",
+      hs: "haskell",
+      haskell: "haskell",
+      html: "html",
+      ini: "ini",
+      java: "java",
+      js: "javascript",
+      json: "json",
+      jsx: "jsx",
+      julia: "julia",
+      key: "text",
+      latex: "latex",
+      less: "less",
+      lisp: "lisp",
+      livescript: "livescript",
+      lua: "lua",
+      lucene: "lucene",
+      makefile: "makefile",
+      markdown: "markdown",
+      md: "markdown",
+      mdx: "markdown",
+      ocaml: "ocaml",
+      pascal: "pascal",
+      pem: "text",
+      pl: "perl",
+      php: "php",
+      py: "python",
+      r: "r",
+      rb: "ruby",
+      rs: "rust",
+      rust: "rust",
+      sass: "sass",
+      scala: "scala",
+      scheme: "scheme",
+      scss: "scss",
+      sh: "sh",
+      slim: "slim",
+      smarty: "smarty",
+      sql: "sql",
+      sqlserver: "sqlserver",
+      svg: "svg",
+      swift: "swift",
+      tex: "latex",
+      tf: "terraform",
+      toml: "toml",
+      ts: "typescript",
+      tsx: "tsx",
+      twig: "twig",
+      txt: "text",
+      vb: "vbscript",
+      vbscript: "vbscript",
+      vue: "vue",
+      xml: "xml",
+      yaml: "yaml",
+      yml: "yaml",
+      zig: "zig",
+    },
+    isCodeEditorSupportedMimeType(mimeType) {
+      if (this.codeEditorSupportedMimeTypes.includes(mimeType)) {
+        return true;
+      }
+
+      return (
+        mimeType.startsWith("text/") ||
+        mimeType.endsWith("+json") ||
+        mimeType.endsWith("+xml") ||
+        mimeType.endsWith("+yaml")
+      );
+    },
+    resolveCodeEditorLanguage(fileEntity) {
+      const normalizedExtension = (fileEntity.extension || "").toLowerCase();
+      if (
+        !Object.hasOwn(this.codeEditorLanguageByExtension, normalizedExtension)
+      ) {
+        return "";
+      }
+
+      return this.codeEditorLanguageByExtension[normalizedExtension];
+    },
+    isCodeEditorSupportedFile(fileEntity) {
+      return this.isCodeEditorSupportedMimeType(fileEntity.mimeType);
+    },
     get shouldUpdateFileContentButtonBeDeactivate() {
       if (this.selectedFileNames.length !== 1) {
         return true;
@@ -155,7 +233,7 @@ UiToolset.RegisterAlpineState(() => {
         document.getElementById(`fileEntity_${fileName}`).textContent,
       );
 
-      return !this.codeEditorSupportedMimeTypes.includes(fileEntity.mimeType);
+      return !this.isCodeEditorSupportedFile(fileEntity);
     },
     selectedFileNames: [],
     handleSelectAllSourcePaths() {
@@ -289,7 +367,7 @@ UiToolset.RegisterAlpineState(() => {
         document.getElementById(`fileEntity_${fileName}`).textContent,
       );
 
-      if (!this.codeEditorSupportedMimeTypes.includes(fileEntity.mimeType)) {
+      if (!this.isCodeEditorSupportedFile(fileEntity)) {
         this.resetAuxiliaryStates();
         return;
       }
@@ -312,91 +390,11 @@ UiToolset.RegisterAlpineState(() => {
       )
         .then((readFilesResponseDto) => {
           const desiredFile = readFilesResponseDto.files[0];
-          const supportedLanguages = {
-            ".gitignore": "text",
-            ".htpasswd": "apache_conf", // NOSONAR - file extension key, not a credential
-            ".htaccess": "apache_conf",
-            ".env": "text",
-            astro: "astro",
-            bat: "batchfile",
-            bash: "sh",
-            c: "c_cpp",
-            cfg: "apache_conf",
-            cmake: "cmake",
-            crt: "text",
-            cs: "csharp",
-            css: "css",
-            csv: "csv",
-            cpp: "c_cpp",
-            dart: "dart",
-            django: "django",
-            dockerfile: "dockerfile",
-            ejs: "ejs",
-            elixir: "elixir",
-            fs: "fsharp",
-            gcode: "gcode",
-            go: "golang",
-            graphql: "graphqlschema",
-            groovy: "groovy",
-            haml: "haml",
-            handlebars: "handlebars",
-            hs: "haskell",
-            haskell: "haskell",
-            html: "html",
-            "html.elixir": "html_elixir",
-            "html.ruby": "html_ruby",
-            ini: "ini",
-            java: "java",
-            js: "javascript",
-            json: "json",
-            jsx: "jsx",
-            julia: "julia",
-            key: "text",
-            latex: "latex",
-            less: "less",
-            lisp: "lisp",
-            livescript: "livescript",
-            lua: "lua",
-            lucene: "lucene",
-            makefile: "makefile",
-            md: "markdown",
-            ocaml: "ocaml",
-            pascal: "pascal",
-            pl: "perl",
-            php: "php",
-            py: "python",
-            r: "r",
-            rb: "ruby",
-            rust: "rust",
-            sass: "sass",
-            scala: "scala",
-            scheme: "scheme",
-            scss: "scss",
-            sh: "sh",
-            slim: "slim",
-            smarty: "smarty",
-            sql: "sql",
-            sqlserver: "sqlserver",
-            svg: "svg",
-            swift: "swift",
-            tf: "terraform",
-            toml: "toml",
-            ts: "typescript",
-            tsx: "tsx",
-            twig: "twig",
-            txt: "text",
-            vb: "vbscript",
-            vbscript: "vbscript",
-            vue: "vue",
-            xml: "xml",
-            yaml: "yaml",
-            yml: "yaml",
-            zig: "zig",
-          };
-          let codeEditorMode = "ace/mode/plain_text";
-          if (fileEntity.extension in supportedLanguages) {
-            codeEditorMode = `ace/mode/${supportedLanguages[fileEntity.extension]}`;
-          }
+          const codeEditorLanguage = this.resolveCodeEditorLanguage(fileEntity);
+          const codeEditorMode =
+            codeEditorLanguage === ""
+              ? "ace/mode/plain_text"
+              : `ace/mode/${codeEditorLanguage}`;
 
           this.codeEditorInstance = ace.edit("code-editor");
           this.codeEditorInstance.setOptions({
