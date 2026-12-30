@@ -311,6 +311,93 @@ func TestPhpModulesFactory(test *testing.T) {
 	}
 }
 
+func TestErrorReportingSettingOptionsAreNumeric(testHandle *testing.T) {
+	runtimeQueryRepo := NewRuntimeQueryRepo()
+	phpSetting, err := runtimeQueryRepo.phpSettingFactory(
+		"error_reporting 22527",
+	)
+	if err != nil {
+		testHandle.Fatalf("PhpSettingFactoryFailed: %v", err)
+	}
+
+	if len(phpSetting.Options) == 0 {
+		testHandle.Fatal("ExpectedErrorReportingOptions")
+	}
+
+	for _, option := range phpSetting.Options {
+		parsedOption, parseErr := valueObject.NewPhpSettingValue(option.String())
+		if parseErr != nil {
+			testHandle.Errorf(
+				"InvalidErrorReportingOption: %q, error: %v",
+				option.String(), parseErr,
+			)
+			continue
+		}
+		if !parsedOption.IsNumber() {
+			testHandle.Errorf(
+				"ExpectedNumericErrorReportingOption, got %q", option.String(),
+			)
+		}
+		if parsedOption.String() == "0" {
+			testHandle.Errorf("ExpectedNonZeroErrorReportingOption")
+		}
+	}
+}
+
+func TestNormalizePhpErrorReportingValue(testHandle *testing.T) {
+	runtimeQueryRepo := NewRuntimeQueryRepo()
+	testCases := []struct {
+		name     string
+		rawValue string
+		expected string
+	}{
+		{
+			name:     "LegacyDefaultSymbolic",
+			rawValue: "E_ALL & ~E_DEPRECATED & ~E_STRICT",
+			expected: phpErrorReportingNoDeprecatedStrict,
+		},
+		{
+			name:     "AllSymbolic",
+			rawValue: "E_ALL",
+			expected: phpErrorReportingAllMask,
+		},
+		{
+			name:     "NoDeprecatedSymbolic",
+			rawValue: "E_ALL & ~E_DEPRECATED",
+			expected: phpErrorReportingNoDeprecated,
+		},
+		{
+			name:     "MinimalSymbolic",
+			rawValue: "E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE & ~E_WARNING",
+			expected: phpErrorReportingMinimal,
+		},
+		{
+			name:     "FatalOnlySymbolic",
+			rawValue: "E_ERROR|E_CORE_ERROR|E_COMPILE_ERROR",
+			expected: phpErrorReportingFatalOnly,
+		},
+		{
+			name:     "NumericUnchanged",
+			rawValue: "22527",
+			expected: "22527",
+		},
+	}
+
+	for _, testCase := range testCases {
+		testHandle.Run(testCase.name, func(subtest *testing.T) {
+			actual := runtimeQueryRepo.normalizePhpErrorReportingValue(
+				testCase.rawValue,
+			)
+			if actual != testCase.expected {
+				subtest.Errorf(
+					"NormalizedValueMismatch: expected %q, got %q",
+					testCase.expected, actual,
+				)
+			}
+		})
+	}
+}
+
 func TestPhpSettingFactory(test *testing.T) {
 	runtimeQueryRepo := NewRuntimeQueryRepo()
 
@@ -337,11 +424,11 @@ func TestPhpSettingFactory(test *testing.T) {
 			expectedValue: "On",
 		},
 		{
-			testName:      "ReadsMultiWordQuotedValue",
+			testName:      "NormalizesLegacySymbolicErrorReportingValue",
 			confLine:      "error_reporting \"E_ALL & ~E_DEPRECATED & ~E_STRICT\"",
 			expectedName:  "error_reporting",
 			expectedType:  "select",
-			expectedValue: "E_ALL & ~E_DEPRECATED & ~E_STRICT",
+			expectedValue: phpErrorReportingNoDeprecatedStrict,
 		},
 		{
 			testName:      "ReadsPathWithSpaces",

@@ -15,6 +15,8 @@ import (
 func CreateVirtualHost(
 	vhostQueryRepo repository.VirtualHostQueryRepo,
 	vhostCmdRepo repository.VirtualHostCmdRepo,
+	runtimeCmdRepo repository.RuntimeCmdRepo,
+	servicesQueryRepo repository.ServicesQueryRepo,
 	activityRecordCmdRepo tkRepository.ActivityRecordCmdRepo,
 	createDto dto.CreateVirtualHost,
 ) error {
@@ -25,8 +27,9 @@ func CreateVirtualHost(
 		return errors.New("HostnameAlreadyInUse")
 	}
 
-	if createDto.Type == valueObject.VirtualHostTypeAlias && createDto.ParentHostname == nil {
-		return errors.New("MissingAliasParentHostname")
+	if createDto.Type == valueObject.VirtualHostTypeAlias &&
+		createDto.ParentHostname == nil {
+		return errors.New("AliasMissingParentHostname")
 	}
 
 	isWildcardHostname := strings.HasPrefix(createDto.Hostname.String(), "*.")
@@ -64,6 +67,16 @@ func CreateVirtualHost(
 	if err != nil {
 		slog.Error("CreateVirtualHostError", slog.String("err", err.Error()))
 		return errors.New("CreateVirtualHostInfraError")
+	}
+
+	if createDto.Type == valueObject.VirtualHostTypeAlias {
+		err = updateParentPhpVirtualHostAliases(
+			vhostQueryRepo, runtimeCmdRepo, servicesQueryRepo,
+			*createDto.ParentHostname,
+		)
+		if err != nil {
+			return err
+		}
 	}
 
 	NewCreateSecurityActivityRecord(activityRecordCmdRepo).

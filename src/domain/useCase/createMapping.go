@@ -118,7 +118,9 @@ func CreateMapping(
 	isPhpServiceMapping := createDto.TargetType == valueObject.MappingTargetTypeService &&
 		createDto.TargetValue.String() == valueObject.ServiceNamePhpWebServer.String()
 	if isPhpServiceMapping {
-		err = runtimeCmdRepo.CreatePhpVirtualHost(createDto.Hostname)
+		err = runtimeCmdRepo.CreatePhpVirtualHost(
+			createDto.Hostname, virtualHostWithMappings.AliasesHostnames,
+		)
 		if err != nil {
 			slog.Error("CreatePhpVirtualHostError", slog.String("err", err.Error()))
 			return errors.New("CreatePhpVirtualHostError")

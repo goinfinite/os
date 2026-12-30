@@ -25,6 +25,17 @@ const phpDirectiveKeywordPattern = `php_(?:value|flag)`
 
 var priorityPrefixRegex = regexp.MustCompile(`^\d{1,5}-`)
 
+var listenerMapLinePattern = regexp.MustCompile(
+	`^([[:blank:]]*map[[:blank:]]+)([^[:blank:]]+)[[:blank:]]+(.+)$`,
+)
+
+type listenerMapLine struct {
+	prefix    string
+	hostname  string
+	domains   string
+	isMapLine bool
+}
+
 type RuntimeCmdRepo struct {
 	persistentDbSvc  *internalDbInfra.PersistentDatabaseService
 	runtimeQueryRepo *RuntimeQueryRepo
@@ -193,10 +204,101 @@ func (repo *RuntimeCmdRepo) listenerMapLineRegexFactory(
 	return mapLineRegex, nil
 }
 
-// The wildcard form makes this vhost the catch-all for the host and its
-// subdomains. A subdomain with its own mapping takes precedence.
-func (repo *RuntimeCmdRepo) listenerMapDomainsFactory(vhostName string) string {
-	return vhostName + " " + vhostName + ", *." + vhostName
+func (repo *RuntimeCmdRepo) parseListenerMapLine(line string) listenerMapLine {
+	matches := listenerMapLinePattern.FindStringSubmatch(line)
+	if matches == nil {
+		return listenerMapLine{}
+	}
+
+	domains := strings.TrimSpace(matches[3])
+	if domains == "" {
+		return listenerMapLine{}
+	}
+
+	return listenerMapLine{
+		prefix:    matches[1],
+		hostname:  matches[2],
+		domains:   domains,
+		isMapLine: true,
+	}
+}
+
+func (repo *RuntimeCmdRepo) replaceListenerMapLines(
+	sourceHostname, replacementDomains string,
+	phpWebServerMainConfFilePath tkValueObject.UnixAbsoluteFilePath,
+) (updatedLineCount, matchedLineCount int, err error) {
+	content, err := repo.fileClerk.ReadFileContent(
+		phpWebServerMainConfFilePath.String(), nil,
+	)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	lines := strings.SplitAfter(content, "\n")
+	for lineIndex, rawLine := range lines {
+		lineTerminator := ""
+		line := rawLine
+		if strings.HasSuffix(line, "\r\n") {
+			lineTerminator = "\r\n"
+			line = line[:len(line)-2]
+		}
+		if strings.HasSuffix(line, "\n") {
+			lineTerminator = "\n"
+			line = line[:len(line)-1]
+		}
+
+		mapLine := repo.parseListenerMapLine(line)
+		if !mapLine.isMapLine || mapLine.hostname != sourceHostname {
+			continue
+		}
+		matchedLineCount++
+		if mapLine.domains == "*" {
+			continue
+		}
+
+		lines[lineIndex] = mapLine.prefix + replacementDomains + lineTerminator
+		updatedLineCount++
+	}
+	if updatedLineCount == 0 {
+		return 0, matchedLineCount, nil
+	}
+
+	err = repo.fileClerk.UpsertFile(tkInfra.FileUpsertSettings{
+		FilePath:                 phpWebServerMainConfFilePath,
+		SymlinkPolicy:            &tkInfra.FileClerkSymlinkPolicyResolve,
+		OverwritePolicy:          &tkInfra.FileClerkOverwritePolicyReplace,
+		TrustedDirOwnerUsernames: repo.resolvePhpWebServerTrustedOwners(),
+	}, []byte(strings.Join(lines, "")))
+	if err != nil {
+		return 0, matchedLineCount, err
+	}
+
+	return updatedLineCount, matchedLineCount, nil
+}
+
+func (repo *RuntimeCmdRepo) listenerMapDomainsFactory(
+	vhostName string,
+	aliasesHostnames []tkValueObject.Fqdn,
+) string {
+	domains := []string{vhostName}
+	seenDomains := map[string]struct{}{vhostName: {}}
+	appendDomain := func(domain string) {
+		if _, domainExists := seenDomains[domain]; domainExists {
+			return
+		}
+
+		seenDomains[domain] = struct{}{}
+		domains = append(domains, domain)
+	}
+
+	appendDomain("*." + vhostName)
+	for _, aliasHostname := range aliasesHostnames {
+		aliasHostnameStr := aliasHostname.String()
+		appendDomain(aliasHostnameStr)
+		appendDomain("www." + aliasHostnameStr)
+	}
+
+	return vhostName + " " + strings.Join(domains, ", ")
 }
 
 func (repo *RuntimeCmdRepo) UpdatePhpVirtualHostHostname(
@@ -239,19 +341,10 @@ func (repo *RuntimeCmdRepo) UpdatePhpVirtualHostHostname(
 	newHostnameStr := newHostname.String()
 
 	hostnameSubstitutionRegex := regexp.MustCompile(
-		"(?m)(^|[^[:alnum:].-])" + quotedPreviousHostname +
-			"([^[:alnum:].-]|$)",
+		"(?m)(^|[^[:alnum:]._-])" + quotedPreviousHostname +
+			"([^[:alnum:]._-]|$)",
 	)
 	hostnameSubstitutionReplacement := "${1}" + newHostnameStr + "${2}"
-
-	listenerMapSubstitutionRegex, err := repo.listenerMapLineRegexFactory(
-		previousHostname.String(),
-	)
-	if err != nil {
-		return err
-	}
-	listenerMapSubstitutionReplacement := "${1}" +
-		repo.listenerMapDomainsFactory(newHostnameStr)
 
 	sslFilePathSubstitutionRegex := regexp.MustCompile(
 		"(?m)(keyFile|certFile)([[:space:]]+)" + quotedPkiConfDir + "/" +
@@ -276,13 +369,27 @@ func (repo *RuntimeCmdRepo) UpdatePhpVirtualHostHostname(
 	}
 	phpWebServerTrustedOwners := repo.resolvePhpWebServerTrustedOwners()
 
-	_, err = repo.replaceFileContentByRegex(
-		phpWebServerMainConfFilePath, phpWebServerTrustedOwners,
-		listenerMapSubstitutionRegex, listenerMapSubstitutionReplacement,
+	expectedMapLineCount, err := repo.countListenerMapLines(
+		phpWebServerMainConfFilePath, previousHostname.String(),
 	)
 	if err != nil {
 		return errors.New(
 			"HttpdListenerMapHostnameSubstitutionFailed: " + err.Error(),
+		)
+	}
+	newDomains := repo.listenerMapDomainsFactory(newHostnameStr, aliasesHostnames)
+	_, matchedLineCount, err := repo.replaceListenerMapLines(
+		previousHostname.String(), newDomains, phpWebServerMainConfFilePath,
+	)
+	if err != nil {
+		return errors.New(
+			"HttpdListenerMapHostnameSubstitutionFailed: " + err.Error(),
+		)
+	}
+	if matchedLineCount != expectedMapLineCount {
+		return errors.New(
+			"HttpdListenerMapHostnameSubstitutionFailed: " +
+				"ListenerMapLineCountMismatch",
 		)
 	}
 
@@ -383,10 +490,31 @@ func (repo *RuntimeCmdRepo) phpSettingLinesMatchDesiredValue(
 	return true
 }
 
+func (repo *RuntimeCmdRepo) validatePhpErrorReportingValues(
+	settingsEntities []entity.PhpSetting,
+) error {
+	for _, settingEntity := range settingsEntities {
+		if settingEntity.Name.String() != "error_reporting" {
+			continue
+		}
+
+		if !settingEntity.Value.IsNumber() {
+			return errors.New("PhpErrorReportingValueMustBeNumeric")
+		}
+	}
+
+	return nil
+}
+
 func (repo *RuntimeCmdRepo) phpSettingsConfFileUpdater(
 	phpConfFilePath tkValueObject.UnixAbsoluteFilePath,
 	settingsEntities []entity.PhpSetting,
 ) (hasUpdatedSetting bool, err error) {
+	err = repo.validatePhpErrorReportingValues(settingsEntities)
+	if err != nil {
+		return false, err
+	}
+
 	confFilePathStr := phpConfFilePath.String()
 
 	confContent, err := repo.fileClerk.ReadFileContent(confFilePathStr, nil)
@@ -820,23 +948,59 @@ func (repo *RuntimeCmdRepo) removeListenerMapLines(
 	return nil
 }
 
-func (repo *RuntimeCmdRepo) countListenerMapLines(
+func (repo *RuntimeCmdRepo) readListenerMapLineFindings(
 	phpWebServerMainConfFilePath tkValueObject.UnixAbsoluteFilePath,
 	vhostName string,
-) (int, error) {
+) ([]tkInfra.FileContentRegexFindings, error) {
 	mapLineRegex, err := repo.listenerMapLineRegexFactory(vhostName)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	findings, err := repo.fileClerk.FileContentRegexSearch(
 		phpWebServerMainConfFilePath, mapLineRegex,
 	)
 	if err != nil {
-		return 0, errors.New("ReadPhpListenerMapLinesError: " + err.Error())
+		return nil, errors.New("ReadPhpListenerMapLinesError: " + err.Error())
+	}
+
+	return findings, nil
+}
+
+func (repo *RuntimeCmdRepo) countListenerMapLines(
+	phpWebServerMainConfFilePath tkValueObject.UnixAbsoluteFilePath,
+	vhostName string,
+) (int, error) {
+	findings, err := repo.readListenerMapLineFindings(
+		phpWebServerMainConfFilePath, vhostName,
+	)
+	if err != nil {
+		return 0, err
 	}
 
 	return len(findings), nil
+}
+
+func (repo *RuntimeCmdRepo) containsCatchAllListenerMapLine(
+	hostname tkValueObject.Fqdn,
+	phpWebServerMainConfFilePath tkValueObject.UnixAbsoluteFilePath,
+) (bool, error) {
+	hostnameStr := strings.ReplaceAll(hostname.String(), "*.", "")
+	findings, err := repo.readListenerMapLineFindings(
+		phpWebServerMainConfFilePath, hostnameStr,
+	)
+	if err != nil {
+		return false, err
+	}
+
+	for _, finding := range findings {
+		mapLine := repo.parseListenerMapLine(finding.Match)
+		if mapLine.isMapLine && mapLine.domains == "*" {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 func (repo *RuntimeCmdRepo) readListenerMapLineCounts(
@@ -874,6 +1038,7 @@ func (repo *RuntimeCmdRepo) readListenerMapLineCounts(
 
 func (repo *RuntimeCmdRepo) mapVirtualHostOnEveryListener(
 	hostname tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
 	phpWebServerMainConfFilePath tkValueObject.UnixAbsoluteFilePath,
 ) error {
 	primaryHostname, primaryMapLineCount, hostnameMapLineCount, err := repo.
@@ -884,8 +1049,33 @@ func (repo *RuntimeCmdRepo) mapVirtualHostOnEveryListener(
 	if primaryMapLineCount == 0 {
 		return errors.New("PrimaryListenerMapLineNotFound")
 	}
+
+	hostnameStr := strings.ReplaceAll(hostname.String(), "*.", "")
+	newDomains := repo.listenerMapDomainsFactory(hostnameStr, aliasesHostnames)
 	if hostnameMapLineCount == primaryMapLineCount {
+		_, matchedLineCount, replaceErr := repo.replaceListenerMapLines(
+			hostnameStr, newDomains, phpWebServerMainConfFilePath,
+		)
+		if replaceErr != nil {
+			return errors.New("UpdateListenerMapLineError: " + replaceErr.Error())
+		}
+		if matchedLineCount != primaryMapLineCount {
+			return errors.New(
+				"UpdateListenerMapLineError: ListenerMapLineCountMismatch",
+			)
+		}
+
 		return nil
+	}
+
+	containsCatchAll, catchAllErr := repo.containsCatchAllListenerMapLine(
+		hostname, phpWebServerMainConfFilePath,
+	)
+	if catchAllErr != nil {
+		return catchAllErr
+	}
+	if containsCatchAll {
+		newDomains = hostnameStr + " *"
 	}
 
 	err = repo.removeListenerMapLines(
@@ -902,9 +1092,7 @@ func (repo *RuntimeCmdRepo) mapVirtualHostOnEveryListener(
 		return err
 	}
 
-	hostnameStr := strings.ReplaceAll(hostname.String(), "*.", "")
-	newListenerMapLine := "  map                     " +
-		repo.listenerMapDomainsFactory(hostnameStr)
+	newListenerMapLine := "  map                     " + newDomains
 	_, err = repo.replaceFileContentByRegex(
 		phpWebServerMainConfFilePath, repo.resolvePhpWebServerTrustedOwners(),
 		primaryMapLineRegex, "${0}\n"+newListenerMapLine,
@@ -1104,7 +1292,32 @@ func (repo *RuntimeCmdRepo) createVirtualHostConfFile(
 	return nil
 }
 
-func (repo *RuntimeCmdRepo) CreatePhpVirtualHost(hostname tkValueObject.Fqdn) error {
+func (repo *RuntimeCmdRepo) applyPhpVirtualHostListenerMap(
+	hostname tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
+	phpWebServerMainConfFilePath tkValueObject.UnixAbsoluteFilePath,
+) error {
+	err := repo.mapVirtualHostOnEveryListener(
+		hostname, aliasesHostnames, phpWebServerMainConfFilePath,
+	)
+	if err != nil {
+		return err
+	}
+
+	err = repo.listenerMapLinesDoubleChecker(
+		hostname, phpWebServerMainConfFilePath,
+	)
+	if err != nil {
+		return err
+	}
+
+	return repo.restartPhpWebServer()
+}
+
+func (repo *RuntimeCmdRepo) CreatePhpVirtualHost(
+	hostname tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
+) error {
 	phpWebServerMainConfFilePath, err := tkValueObject.NewUnixAbsoluteFilePath(
 		infraEnvs.PhpWebServerMainConfFilePath, false,
 	)
@@ -1134,19 +1347,35 @@ func (repo *RuntimeCmdRepo) CreatePhpVirtualHost(hostname tkValueObject.Fqdn) er
 		return err
 	}
 
-	err = repo.mapVirtualHostOnEveryListener(
-		hostname, phpWebServerMainConfFilePath,
+	return repo.applyPhpVirtualHostListenerMap(
+		hostname, aliasesHostnames, phpWebServerMainConfFilePath,
 	)
+}
+
+func (repo *RuntimeCmdRepo) UpdatePhpVirtualHostAliases(
+	hostname tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
+) error {
+	_, err := repo.runtimeQueryRepo.ReadPhpVirtualHostConfFilePath(hostname)
 	if err != nil {
-		return err
+		if errors.Is(err, domainRepository.ErrPhpVirtualHostNotFound) {
+			slog.Debug(
+				"SkippingUpdatePhpVirtualHostAliases",
+				slog.String("reason", "PhpVirtualHostNotFound"),
+			)
+			return nil
+		}
+		return errors.New("PhpConfFilePathResolutionFailed: " + err.Error())
 	}
 
-	err = repo.listenerMapLinesDoubleChecker(
-		hostname, phpWebServerMainConfFilePath,
+	phpWebServerMainConfFilePath, err := tkValueObject.NewUnixAbsoluteFilePath(
+		infraEnvs.PhpWebServerMainConfFilePath, false,
 	)
 	if err != nil {
-		return err
+		return errors.New("DefinePhpWebServerMainConfFilePathError: " + err.Error())
 	}
 
-	return repo.restartPhpWebServer()
+	return repo.applyPhpVirtualHostListenerMap(
+		hostname, aliasesHostnames, phpWebServerMainConfFilePath,
+	)
 }

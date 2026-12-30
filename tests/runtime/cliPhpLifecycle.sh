@@ -52,6 +52,22 @@ osCliCaptureWithOperation "vhost.mapping.create-php" \
 assertCliStatus created "create mapping to php-webserver"
 assertLsapiCapacityIsTuned
 
+aliasHostname="t${OS_TEST_RUN_ID}.php-alias.test"
+osCliCapture vhost create -n "${aliasHostname}" -t alias -p "${vhostHostname}"
+assertCliStatus created "create alias for php virtual host"
+assertCliExitCode 0 "create alias exit code"
+phpListenerCount="$(osBash "grep -c '^listener ' ${lsConfPath}")"
+assertCommandSucceeds "alias is mapped on every php listener" \
+	osBash "test \"\$(grep -Ec '^[[:space:]]*map[[:space:]]+${vhostHostname}[[:space:]].*${aliasHostname}' ${lsConfPath})\" -eq ${phpListenerCount}"
+osBash "printf '<?php echo \"${pageMarker}\";' > /app/html/${vhostHostname}/index.php"
+aliasContent="$(curl -s --max-time 10 -H "Host: ${aliasHostname}" "http://127.0.0.1:${OS_TEST_HTTP_PORT}/")"
+assertEquals "${pageMarker}" "${aliasContent}" "php alias serves the parent content"
+osCliCapture vhost delete -n "${aliasHostname}"
+assertCliStatus success "delete alias virtual host"
+assertCliExitCode 0 "delete alias exit code"
+assertCommandSucceeds "deleted alias is removed from php listener maps" \
+	osBash "! grep -q '${aliasHostname}' ${lsConfPath}"
+
 osCliCapture runtime php update -n "${vhostHostname}" -v "${phpVersion}"
 assertCliStatus success "update php version"
 assertCliExitCode 0 "update php version exit code"
@@ -67,6 +83,16 @@ assertCliStatus success "read php configs"
 assertCliJq ".body.hostname == \"${vhostHostname}\"" "php configs report the virtual host"
 assertCliJq ".body.version.value == \"${phpVersion}\"" "php configs report the selected version"
 assertCliJq '.body.settings | map(select(.name == "memory_limit" and .value == "512M")) | length == 1' "updated php setting is persisted"
+assertCliJq '[.body.settings[] | select(.name == "error_reporting")] | length == 1' "error_reporting setting is exposed"
+assertCliJq '.body.settings[] | select(.name == "error_reporting") | .options | length > 0' "error_reporting exposes options"
+assertCliJq '[.body.settings[] | select(.name == "error_reporting") | .options[]] | map(test("^[0-9]+$")) | all' "error_reporting options are numeric"
+
+osCliCapture runtime php update-setting -n "${vhostHostname}" -v "${phpVersion}" -N error_reporting -V E_ALL
+assertCliStatus infraError "symbolic error_reporting update fails"
+osCliCapture runtime php update-setting -n "${vhostHostname}" -v "${phpVersion}" -N error_reporting -V 22527
+assertCliStatus success "numeric error_reporting update succeeds"
+osCliCapture runtime php get -n "${vhostHostname}"
+assertCliJq '.body.settings | map(select(.name == "error_reporting" and .value == "22527")) | length == 1' "numeric error_reporting value is persisted"
 
 osBash "printf '<?php echo \"${pageMarker}\";' > /app/html/${vhostHostname}/index.php"
 servedContent="$(curl -s --max-time 10 -H "Host: ${vhostHostname}" "http://127.0.0.1:${OS_TEST_HTTP_PORT}/")"

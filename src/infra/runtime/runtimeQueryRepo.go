@@ -18,6 +18,14 @@ import (
 	tkInfra "github.com/goinfinite/tk/src/infra"
 )
 
+const (
+	phpErrorReportingAllMask            = "32767"
+	phpErrorReportingNoDeprecatedStrict = "22527"
+	phpErrorReportingNoDeprecated       = "24575"
+	phpErrorReportingMinimal            = "22517"
+	phpErrorReportingFatalOnly          = "81"
+)
+
 type RuntimeQueryRepo struct {
 	fileClerk tkInfra.FileClerk
 }
@@ -134,6 +142,26 @@ func (repo RuntimeQueryRepo) ReadPhpVersion(
 	return phpVersionEntity, nil
 }
 
+func (repo RuntimeQueryRepo) normalizePhpErrorReportingValue(
+	rawValue string,
+) string {
+	normalizedSymbol := strings.Join(strings.Fields(rawValue), "")
+	switch normalizedSymbol {
+	case "E_ALL":
+		return phpErrorReportingAllMask
+	case "E_ALL&~E_DEPRECATED":
+		return phpErrorReportingNoDeprecated
+	case "E_ALL&~E_DEPRECATED&~E_STRICT":
+		return phpErrorReportingNoDeprecatedStrict
+	case "E_ALL&~E_DEPRECATED&~E_STRICT&~E_NOTICE&~E_WARNING":
+		return phpErrorReportingMinimal
+	case "E_ERROR|E_CORE_ERROR|E_COMPILE_ERROR":
+		return phpErrorReportingFatalOnly
+	default:
+		return rawValue
+	}
+}
+
 func (repo RuntimeQueryRepo) readPhpTimezones() (timezones []string, err error) {
 	timezonesRaw, err := tkInfra.NewShell(tkInfra.ShellSettings{
 		Command: "php",
@@ -180,6 +208,14 @@ func (repo RuntimeQueryRepo) phpSettingFactory(
 	if err != nil {
 		return phpSettingEntity, errors.New("InvalidPhpSettingValue")
 	}
+	if settingNameStr == "error_reporting" {
+		settingValue, err = valueObject.NewPhpSettingValue(
+			repo.normalizePhpErrorReportingValue(settingValue.String()),
+		)
+		if err != nil {
+			return phpSettingEntity, errors.New("InvalidPhpSettingValue")
+		}
+	}
 
 	settingOptions := []valueObject.PhpSettingOption{}
 	settingOptionValues := []string{}
@@ -208,11 +244,11 @@ func (repo RuntimeQueryRepo) phpSettingFactory(
 	switch settingName {
 	case "error_reporting":
 		settingOptionValues = []string{
-			"E_ALL",
-			"~E_ALL",
-			"E_ALL & ~E_DEPRECATED & ~E_STRICT",
-			"E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE & ~E_WARNING",
-			"E_ERROR|E_CORE_ERROR|E_COMPILE_ERROR",
+			phpErrorReportingAllMask,
+			phpErrorReportingNoDeprecatedStrict,
+			phpErrorReportingNoDeprecated,
+			phpErrorReportingMinimal,
+			phpErrorReportingFatalOnly,
 		}
 	case "date.timezone":
 		settingOptionValues, err = repo.readPhpTimezones()
@@ -421,7 +457,8 @@ func (repo RuntimeQueryRepo) phpModulesFactory(
 	for _, moduleName := range supportedModuleNames {
 		moduleNameStr := moduleName.String()
 		isModuleInstalled := slices.Contains(activePhpModuleNames, moduleNameStr)
-		if toolModuleStatus, isToolModule := toolModuleStatuses[moduleNameStr]; isToolModule {
+		if toolModuleStatus, isToolModule :=
+			toolModuleStatuses[moduleNameStr]; isToolModule {
 			isModuleInstalled = toolModuleStatus
 		}
 

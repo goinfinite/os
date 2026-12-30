@@ -56,6 +56,7 @@ func NewMarketplaceCmdRepo(
 
 func (repo *MarketplaceCmdRepo) installServices(
 	vhostName tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
 	services []valueObject.ServiceNameWithVersion,
 	operatorAccountId tkValueObject.AccountId,
 	operatorIpAddress tkValueObject.IpAddress,
@@ -95,7 +96,7 @@ func (repo *MarketplaceCmdRepo) installServices(
 
 	if shouldCreatePhpVirtualHost {
 		runtimeCmdRepo := runtimeInfra.NewRuntimeCmdRepo(repo.persistentDbSvc)
-		return runtimeCmdRepo.CreatePhpVirtualHost(vhostName)
+		return runtimeCmdRepo.CreatePhpVirtualHost(vhostName, aliasesHostnames)
 	}
 
 	return nil
@@ -443,7 +444,8 @@ func (repo *MarketplaceCmdRepo) InstallItem(
 	}
 
 	err = repo.installServices(
-		installDto.Hostname, catalogItem.Services, installDto.OperatorAccountId,
+		installDto.Hostname, vhostEntity.AliasesHostnames,
+		catalogItem.Services, installDto.OperatorAccountId,
 		installDto.OperatorIpAddress,
 	)
 	if err != nil {

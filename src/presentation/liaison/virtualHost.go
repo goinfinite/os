@@ -204,9 +204,11 @@ func (liaison *VirtualHostLiaison) Create(untrustedInput map[string]any) tkPrese
 		operatorAccountId, operatorIpAddress,
 	)
 
+	servicesQueryRepo := servicesInfra.NewServicesQueryRepo(liaison.persistentDbSvc)
+	runtimeCmdRepo := runtimeInfra.NewRuntimeCmdRepo(liaison.persistentDbSvc)
 	err = useCase.CreateVirtualHost(
-		liaison.vhostQueryRepo, liaison.vhostCmdRepo, liaison.activityRecordCmdRepo,
-		createDto,
+		liaison.vhostQueryRepo, liaison.vhostCmdRepo, runtimeCmdRepo,
+		servicesQueryRepo, liaison.activityRecordCmdRepo, createDto,
 	)
 	if err != nil {
 		return sharedHelper.NewLiaisonResponseNoMessage(

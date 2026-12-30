@@ -8,11 +8,21 @@ import (
 )
 
 type RuntimeCmdRepo interface {
-	CreatePhpVirtualHost(tkValueObject.Fqdn) error
-	DeletePhpVirtualHost(tkValueObject.Fqdn) error
+	CreatePhpVirtualHost(
+		hostname tkValueObject.Fqdn,
+		aliasesHostnames []tkValueObject.Fqdn,
+	) error
+	DeletePhpVirtualHost(hostname tkValueObject.Fqdn) error
 	RunPhpCommand(dto.RunPhpCommandRequest) (dto.RunPhpCommandResponse, error)
-	UpdatePhpVersion(tkValueObject.Fqdn, valueObject.PhpVersion) error
-	UpdatePhpSettings(tkValueObject.Fqdn, []entity.PhpSetting) error
+	UpdatePhpVersion(hostname tkValueObject.Fqdn, version valueObject.PhpVersion) error
+	UpdatePhpSettings(
+		hostname tkValueObject.Fqdn,
+		settings []entity.PhpSetting,
+	) error
+	UpdatePhpVirtualHostAliases(
+		hostname tkValueObject.Fqdn,
+		aliasesHostnames []tkValueObject.Fqdn,
+	) error
 	UpdatePhpModules(
 		tkValueObject.Fqdn,
 		valueObject.PhpVersion,

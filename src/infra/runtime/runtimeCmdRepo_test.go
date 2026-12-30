@@ -516,6 +516,59 @@ func TestBuildPhpSettingLineRegex(test *testing.T) {
 	}
 }
 
+func TestListenerMapDomainsFactory(testHandle *testing.T) {
+	runtimeCmdRepo := NewRuntimeCmdRepo(nil)
+	aliasHostname, err := tkValueObject.NewFqdn("alias.example.org")
+	if err != nil {
+		testHandle.Fatalf("AliasHostnameCreationFailed: %v", err)
+	}
+	duplicateAliasHostname, err := tkValueObject.NewFqdn("example.org")
+	if err != nil {
+		testHandle.Fatalf("DuplicateAliasHostnameCreationFailed: %v", err)
+	}
+
+	testCases := []struct {
+		name             string
+		vhostName        string
+		aliasesHostnames []tkValueObject.Fqdn
+		expectedDomains  string
+	}{
+		{
+			name:            "WithoutAliases",
+			vhostName:       "goinfinite.app",
+			expectedDomains: "goinfinite.app goinfinite.app, *.goinfinite.app",
+		},
+		{
+			name:             "WithAlias",
+			vhostName:        "goinfinite.app",
+			aliasesHostnames: []tkValueObject.Fqdn{aliasHostname},
+			expectedDomains: "goinfinite.app goinfinite.app, *.goinfinite.app, " +
+				"alias.example.org, www.alias.example.org",
+		},
+		{
+			name:             "DeduplicatesAliasWWW",
+			vhostName:        "www.example.org",
+			aliasesHostnames: []tkValueObject.Fqdn{duplicateAliasHostname},
+			expectedDomains: "www.example.org www.example.org, *.www.example.org, " +
+				"example.org",
+		},
+	}
+
+	for _, testCase := range testCases {
+		testHandle.Run(testCase.name, func(subtest *testing.T) {
+			actualDomains := runtimeCmdRepo.listenerMapDomainsFactory(
+				testCase.vhostName, testCase.aliasesHostnames,
+			)
+			if actualDomains != testCase.expectedDomains {
+				subtest.Errorf(
+					"DomainsMismatch: expected %q, got %q",
+					testCase.expectedDomains, actualDomains,
+				)
+			}
+		})
+	}
+}
+
 func TestBuildListenerMapLineRegex(test *testing.T) {
 	runtimeCmdRepo := NewRuntimeCmdRepo(nil)
 
@@ -708,6 +761,136 @@ func TestCountListenerMapLines(test *testing.T) {
 	}
 }
 
+func TestParseListenerMapLine(testHandle *testing.T) {
+	runtimeCmdRepo := NewRuntimeCmdRepo(nil)
+	mapLinePrefix := testListenerMapLinePrefix + "goinfinite.app"
+
+	testCases := []struct {
+		name             string
+		confLine         string
+		expectedPrefix   string
+		expectedHostname string
+		expectedDomains  string
+		expectedOk       bool
+	}{
+		{
+			name:             "PlainDomains",
+			confLine:         mapLinePrefix + " goinfinite.app",
+			expectedPrefix:   testListenerMapLinePrefix,
+			expectedHostname: "goinfinite.app",
+			expectedDomains:  "goinfinite.app",
+			expectedOk:       true,
+		},
+		{
+			name:             "WildcardDomains",
+			confLine:         mapLinePrefix + " goinfinite.app, *.goinfinite.app",
+			expectedPrefix:   testListenerMapLinePrefix,
+			expectedHostname: "goinfinite.app",
+			expectedDomains:  "goinfinite.app, *.goinfinite.app",
+			expectedOk:       true,
+		},
+		{
+			name:             "CatchAllDomain",
+			confLine:         mapLinePrefix + " *",
+			expectedPrefix:   testListenerMapLinePrefix,
+			expectedHostname: "goinfinite.app",
+			expectedDomains:  "*",
+			expectedOk:       true,
+		},
+		{
+			name:             "CatchAllWithExtraWhitespace",
+			confLine:         mapLinePrefix + "  *",
+			expectedPrefix:   testListenerMapLinePrefix,
+			expectedHostname: "goinfinite.app",
+			expectedDomains:  "*",
+			expectedOk:       true,
+		},
+		{
+			name:       "NotMapLine",
+			confLine:   "listener HTTP {",
+			expectedOk: false,
+		},
+		{
+			name:       "MissingDomains",
+			confLine:   mapLinePrefix + "  ",
+			expectedOk: false,
+		},
+	}
+
+	for _, testCase := range testCases {
+		testHandle.Run(testCase.name, func(subtest *testing.T) {
+			mapLine := runtimeCmdRepo.parseListenerMapLine(testCase.confLine)
+			if mapLine.isMapLine != testCase.expectedOk {
+				subtest.Errorf(
+					"ExpectedOkMismatch: expected %t, got %t",
+					testCase.expectedOk, mapLine.isMapLine,
+				)
+			}
+			if !mapLine.isMapLine {
+				return
+			}
+			if mapLine.prefix != testCase.expectedPrefix {
+				subtest.Errorf(
+					"PrefixMismatch: expected %q, got %q",
+					testCase.expectedPrefix, mapLine.prefix,
+				)
+			}
+			if mapLine.hostname != testCase.expectedHostname {
+				subtest.Errorf(
+					"HostnameMismatch: expected %q, got %q",
+					testCase.expectedHostname, mapLine.hostname,
+				)
+			}
+			if mapLine.domains != testCase.expectedDomains {
+				subtest.Errorf(
+					"DomainsMismatch: expected %q, got %q",
+					testCase.expectedDomains, mapLine.domains,
+				)
+			}
+		})
+	}
+}
+
+func TestReplaceListenerMapLines(test *testing.T) {
+	resolvePhpWebServerConfOwnerAccount(test)
+	runtimeCmdRepo := NewRuntimeCmdRepo(nil)
+
+	confContent := "listener HTTP {\n" +
+		testListenerMapLinePrefix + "old.example old.example\n" +
+		testListenerMapLinePrefix + "old.example *\n" +
+		"}\n"
+	confFilePath := writeTempConfFile(test, "httpd_config.conf", confContent)
+
+	replacementDomains := "new.example new.example, *.new.example"
+	updatedCount, matchedCount, err := runtimeCmdRepo.replaceListenerMapLines(
+		"old.example", replacementDomains, confFilePath,
+	)
+	if err != nil {
+		test.Fatalf("ReplaceListenerMapLinesFailed: %v", err)
+	}
+	if updatedCount != 1 {
+		test.Errorf("ExpectedOneUpdatedLine, got %d", updatedCount)
+	}
+	if matchedCount != 2 {
+		test.Errorf("ExpectedTwoMatchedLines, got %d", matchedCount)
+	}
+
+	readContent, readErr := os.ReadFile(confFilePath.String())
+	if readErr != nil {
+		test.Fatalf("ReadHttpdConfigFailed: %v", readErr)
+	}
+	expectedContent := "listener HTTP {\n" +
+		testListenerMapLinePrefix + replacementDomains + "\n" +
+		testListenerMapLinePrefix + "old.example *\n" +
+		"}\n"
+	if string(readContent) != expectedContent {
+		test.Errorf(
+			"ReplacedConfigMismatch: expected %q, got %q",
+			expectedContent, readContent,
+		)
+	}
+}
+
 func TestIsVirtualHostBlockPresent(test *testing.T) {
 	runtimeCmdRepo := NewRuntimeCmdRepo(nil)
 
@@ -766,7 +949,7 @@ func TestMapVirtualHostOnEveryListener(test *testing.T) {
 		)
 
 		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
-			vhostHostname, confFilePath,
+			vhostHostname, nil, confFilePath,
 		)
 		if err != nil {
 			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
@@ -800,7 +983,7 @@ func TestMapVirtualHostOnEveryListener(test *testing.T) {
 		)
 
 		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
-			vhostHostname, confFilePath,
+			vhostHostname, nil, confFilePath,
 		)
 		if err != nil {
 			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
@@ -820,18 +1003,85 @@ func TestMapVirtualHostOnEveryListener(test *testing.T) {
 		}
 	})
 
-	test.Run("KeepsExistingMapLine", func(subtest *testing.T) {
+	test.Run("PropagatesCatchAllMapLineWhenRepairing", func(subtest *testing.T) {
 		confContent := "listener HTTP {\n" +
 			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
-			testListenerMapLinePrefix +
-			"blog.goinfinite.app blog.goinfinite.app\n" +
+			testListenerMapLinePrefix + "blog.goinfinite.app *\n" +
+			"}\n" +
+			"listener HTTPS {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
 			"}\n"
 		confFilePath := writeTempConfFile(
 			subtest, "httpd_config.conf", confContent,
 		)
 
 		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
-			vhostHostname, confFilePath,
+			vhostHostname, nil, confFilePath,
+		)
+		if err != nil {
+			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
+		}
+
+		readContent, readErr := os.ReadFile(confFilePath.String())
+		if readErr != nil {
+			subtest.Fatalf("ReadHttpdConfigFailed: %v", readErr)
+		}
+
+		expectedCatchAllMapLine := testListenerMapLinePrefix +
+			"blog.goinfinite.app *"
+		actualCount := strings.Count(
+			string(readContent), expectedCatchAllMapLine,
+		)
+		if actualCount != 2 {
+			subtest.Errorf(
+				"ExpectedRepairedCatchAllMapLineTwice, got %d, content: %q",
+				actualCount, readContent,
+			)
+		}
+	})
+
+	test.Run("KeepsCatchAllMapLine", func(subtest *testing.T) {
+		aliasHostname, err := tkValueObject.NewFqdn("alias.example.org")
+		if err != nil {
+			subtest.Fatalf("AliasHostnameCreationFailed: %v", err)
+		}
+
+		confContent := "listener HTTP {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
+			testListenerMapLinePrefix + "blog.goinfinite.app *\n" +
+			"}\n"
+		confFilePath := writeTempConfFile(
+			subtest, "httpd_config.conf", confContent,
+		)
+
+		err = runtimeCmdRepo.mapVirtualHostOnEveryListener(
+			vhostHostname, []tkValueObject.Fqdn{aliasHostname}, confFilePath,
+		)
+		if err != nil {
+			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
+		}
+
+		readContent, readErr := os.ReadFile(confFilePath.String())
+		if readErr != nil {
+			subtest.Fatalf("ReadHttpdConfigFailed: %v", readErr)
+		}
+		if string(readContent) != confContent {
+			subtest.Errorf("ExpectedUnchangedCatchAllConfig, got: %q", readContent)
+		}
+	})
+
+	test.Run("KeepsExistingMapLine", func(subtest *testing.T) {
+		confContent := "listener HTTP {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
+			testListenerMapLinePrefix +
+			"blog.goinfinite.app blog.goinfinite.app, *.blog.goinfinite.app\n" +
+			"}\n"
+		confFilePath := writeTempConfFile(
+			subtest, "httpd_config.conf", confContent,
+		)
+
+		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
+			vhostHostname, nil, confFilePath,
 		)
 		if err != nil {
 			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
@@ -846,6 +1096,126 @@ func TestMapVirtualHostOnEveryListener(test *testing.T) {
 		}
 	})
 
+	test.Run("UpdatesExistingMapLineWithAliases", func(subtest *testing.T) {
+		aliasHostname, err := tkValueObject.NewFqdn("alias.example.org")
+		if err != nil {
+			subtest.Fatalf("AliasHostnameCreationFailed: %v", err)
+		}
+
+		confContent := "listener HTTP {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
+			testListenerMapLinePrefix +
+			"blog.goinfinite.app blog.goinfinite.app, *.blog.goinfinite.app\n" +
+			"}\n" +
+			"listener HTTPS {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
+			testListenerMapLinePrefix +
+			"blog.goinfinite.app blog.goinfinite.app, *.blog.goinfinite.app\n" +
+			"}\n"
+		confFilePath := writeTempConfFile(
+			subtest, "httpd_config.conf", confContent,
+		)
+
+		err = runtimeCmdRepo.mapVirtualHostOnEveryListener(
+			vhostHostname, []tkValueObject.Fqdn{aliasHostname}, confFilePath,
+		)
+		if err != nil {
+			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
+		}
+
+		readContent, readErr := os.ReadFile(confFilePath.String())
+		if readErr != nil {
+			subtest.Fatalf("ReadHttpdConfigFailed: %v", readErr)
+		}
+
+		expectedMapLine := testListenerMapLinePrefix +
+			"blog.goinfinite.app blog.goinfinite.app, *.blog.goinfinite.app, " +
+			"alias.example.org, www.alias.example.org"
+		actualCount := strings.Count(string(readContent), expectedMapLine)
+		if actualCount != 2 {
+			subtest.Errorf(
+				"ExpectedUpdatedAliasMapLineTwice, got %d, content: %q",
+				actualCount, readContent,
+			)
+		}
+	})
+
+	test.Run("UpdatesLongAliasMapLine", func(subtest *testing.T) {
+		aliasHostnames := []tkValueObject.Fqdn{}
+		for aliasIndex := range 40 {
+			aliasHostname, aliasErr := tkValueObject.NewFqdn(
+				"alias" + strconv.Itoa(aliasIndex) + ".example.test",
+			)
+			if aliasErr != nil {
+				subtest.Fatalf("AliasHostnameCreationFailed: %v", aliasErr)
+			}
+			aliasHostnames = append(aliasHostnames, aliasHostname)
+		}
+
+		confContent := "listener HTTP {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
+			testListenerMapLinePrefix +
+			"blog.goinfinite.app blog.goinfinite.app, *.blog.goinfinite.app\n" +
+			"}\n"
+		confFilePath := writeTempConfFile(
+			subtest, "httpd_config.conf", confContent,
+		)
+
+		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
+			vhostHostname, aliasHostnames, confFilePath,
+		)
+		if err != nil {
+			subtest.Fatalf("MapVirtualHostOnEveryListenerFailed: %v", err)
+		}
+
+		expectedDomains := []string{
+			"blog.goinfinite.app", "*.blog.goinfinite.app",
+		}
+		for _, aliasHostname := range aliasHostnames {
+			aliasHostnameStr := aliasHostname.String()
+			expectedDomains = append(
+				expectedDomains, aliasHostnameStr, "www."+aliasHostnameStr,
+			)
+		}
+		expectedMapLine := testListenerMapLinePrefix + "blog.goinfinite.app " +
+			strings.Join(expectedDomains, ", ")
+		if len(expectedMapLine) <= 1000 {
+			subtest.Fatalf("ExpectedMapLineLongerThan1000Chars")
+		}
+
+		readContent, readErr := os.ReadFile(confFilePath.String())
+		if readErr != nil {
+			subtest.Fatalf("ReadHttpdConfigFailed: %v", readErr)
+		}
+		actualCount := strings.Count(string(readContent), expectedMapLine)
+		if actualCount != 1 {
+			subtest.Errorf(
+				"ExpectedUpdatedLongMapLineOnce, got %d, content: %q",
+				actualCount, readContent,
+			)
+		}
+	})
+
+	test.Run("FailsWhenMapLineParserMissesRegexMatch", func(subtest *testing.T) {
+		confContent := "listener HTTP {\n" +
+			testListenerMapLinePrefix + "goinfinite.app goinfinite.app\n" +
+			testListenerMapLinePrefix + "blog.goinfinite.app \n" +
+			"}\n"
+		confFilePath := writeTempConfFile(
+			subtest, "httpd_config.conf", confContent,
+		)
+
+		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
+			vhostHostname, nil, confFilePath,
+		)
+		if err == nil {
+			subtest.Fatalf("ExpectedListenerMapLineCountMismatchError")
+		}
+		if !strings.Contains(err.Error(), "ListenerMapLineCountMismatch") {
+			subtest.Errorf("UnexpectedError: %v", err)
+		}
+	})
+
 	test.Run("FailsWhenPrimaryMapLineIsMissing", func(subtest *testing.T) {
 		confFilePath := writeTempConfFile(
 			subtest, "httpd_config.conf",
@@ -853,7 +1223,7 @@ func TestMapVirtualHostOnEveryListener(test *testing.T) {
 		)
 
 		err := runtimeCmdRepo.mapVirtualHostOnEveryListener(
-			vhostHostname, confFilePath,
+			vhostHostname, nil, confFilePath,
 		)
 		if err == nil {
 			subtest.Fatalf("ExpectedPrimaryListenerMapLineNotFoundError")
@@ -1313,6 +1683,77 @@ func TestApplyPhpSettingsToConfFile(test *testing.T) {
 		if !strings.Contains(string(confContent), "php_value memory_limit 256M") {
 			subtest.Errorf(
 				"ExpectedUpdatedDirective, content: %q", confContent,
+			)
+		}
+	})
+
+	test.Run("RejectsSymbolicErrorReportingValue", func(subtest *testing.T) {
+		initialContent := "phpIniOverride  {\n" +
+			"php_value error_reporting 22527\n" +
+			"}\n"
+		confFilePath := confFileFactory(
+			subtest, "symbolicErrorReporting.conf",
+			[]string{"php_value error_reporting 22527"},
+		)
+
+		hasUpdated, err := runtimeCmdRepo.phpSettingsConfFileUpdater(
+			confFilePath,
+			[]entity.PhpSetting{
+				phpSettingFactory(subtest, "error_reporting", "E_ALL"),
+			},
+		)
+		if err == nil {
+			subtest.Fatal("ExpectedPhpErrorReportingValueMustBeNumericError")
+		}
+		if !strings.Contains(err.Error(), "PhpErrorReportingValueMustBeNumeric") {
+			subtest.Errorf("UnexpectedError: %v", err)
+		}
+		if hasUpdated {
+			subtest.Errorf("ExpectedNoSettingsUpdated")
+		}
+
+		confContent, readErr := os.ReadFile(confFilePath.String())
+		if readErr != nil {
+			subtest.Fatalf("ReadPhpConfFileFailed: %v", readErr)
+		}
+		if string(confContent) != initialContent {
+			subtest.Errorf(
+				"ExpectedUnchangedConfContent, got: %q", confContent,
+			)
+		}
+	})
+
+	test.Run("WritesNumericErrorReportingValue", func(subtest *testing.T) {
+		confFilePath := confFileFactory(
+			subtest, "numericErrorReporting.conf",
+			[]string{
+				"php_value error_reporting \"E_ALL & ~E_DEPRECATED & ~E_STRICT\"",
+			},
+		)
+
+		hasUpdated, err := runtimeCmdRepo.phpSettingsConfFileUpdater(
+			confFilePath,
+			[]entity.PhpSetting{
+				phpSettingFactory(subtest, "error_reporting", "22527"),
+			},
+		)
+		if err != nil {
+			subtest.Fatalf("ApplyPhpSettingsFailed: %v", err)
+		}
+		if !hasUpdated {
+			subtest.Errorf("ExpectedSettingsUpdated")
+		}
+
+		confContent, readErr := os.ReadFile(confFilePath.String())
+		if readErr != nil {
+			subtest.Fatalf("ReadPhpConfFileFailed: %v", readErr)
+		}
+		if !strings.Contains(
+			string(confContent), "php_value error_reporting 22527",
+		) {
+			subtest.Errorf(
+				"ExpectedNumericErrorReportingDirective, content: %q",
+				confContent,
 			)
 		}
 	})

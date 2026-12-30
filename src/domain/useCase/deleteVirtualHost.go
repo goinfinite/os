@@ -39,6 +39,11 @@ func DeleteVirtualHost(
 		return errors.New("ReadVirtualHostEntityError")
 	}
 
+	if targetVirtualHost.Type == valueObject.VirtualHostTypeAlias &&
+		targetVirtualHost.ParentHostname == nil {
+		return errors.New("AliasMissingParentHostname")
+	}
+
 	isPhpWebServerInstalled, err := servicesQueryRepo.IsInstalled(
 		valueObject.ServiceNamePhpWebServer,
 	)
@@ -48,7 +53,8 @@ func DeleteVirtualHost(
 		)
 		return errors.New("ReadPhpWebServerInstallationError")
 	}
-	if isPhpWebServerInstalled {
+	if isPhpWebServerInstalled &&
+		targetVirtualHost.Type != valueObject.VirtualHostTypeAlias {
 		err = runtimeCmdRepo.DeletePhpVirtualHost(targetVirtualHost.Hostname)
 		if err != nil {
 			slog.Error("DeletePhpVirtualHostError", slog.String("err", err.Error()))
@@ -60,6 +66,16 @@ func DeleteVirtualHost(
 	if err != nil {
 		slog.Error("DeleteVirtualHostError", slog.String("err", err.Error()))
 		return errors.New("DeleteVirtualHostInfraError")
+	}
+
+	if targetVirtualHost.Type == valueObject.VirtualHostTypeAlias {
+		err = updateParentPhpVirtualHostAliases(
+			vhostQueryRepo, runtimeCmdRepo, servicesQueryRepo,
+			*targetVirtualHost.ParentHostname,
+		)
+		if err != nil {
+			return err
+		}
 	}
 
 	NewCreateSecurityActivityRecord(activityRecordCmdRepo).

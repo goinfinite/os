@@ -23,6 +23,14 @@ type phpModulesRuntimeCmdRepo struct {
 
 func (repo *phpModulesRuntimeCmdRepo) CreatePhpVirtualHost(
 	hostname tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
+) error {
+	return nil
+}
+
+func (repo *phpModulesRuntimeCmdRepo) UpdatePhpVirtualHostAliases(
+	hostname tkValueObject.Fqdn,
+	aliasesHostnames []tkValueObject.Fqdn,
 ) error {
 	return nil
 }
