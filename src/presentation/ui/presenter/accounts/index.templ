@@ -179,6 +179,9 @@ templ CreateAccountForm() {
 					})
 				</div>
 			</div>
+			<p class="text-center text-xs text-neutral-400">
+				Super admins hold sudo privileges.
+			</p>
 			@componentForm.PasswordInput(componentForm.PasswordInputDto{
 				Id:                                "password",
 				Label:                             "Password",
@@ -228,6 +231,9 @@ templ UpdateAccountForm() {
 					BindModelPath: "account.isSuperAdmin",
 				})
 			</div>
+			<p class="text-right text-xs text-neutral-400">
+				Super admins hold sudo privileges.
+			</p>
 		</div>
 		@componentForm.SubmitButton(
 			"update-account-button", "Update", "ph-check-fat",
