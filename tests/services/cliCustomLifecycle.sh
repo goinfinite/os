@@ -44,6 +44,19 @@ assertCliExitCode 69 "duplicate custom service exit code"
 osCliCapture services delete -n "${serviceName}"
 assertCliStatus success "delete recreated custom service"
 
+osCliCapture services create-custom -n "${serviceName}" -t other -c '/bin/sleep infinity' -w /tmp -a false
+assertCliStatus created "recreate custom service before missing process test"
+waitForCliJq 60 "custom service reaches the running state before missing process test" \
+	".body.installedServices[] | select(.name == \"${serviceName}\" and .status == \"running\")" \
+	services get -n "${serviceName}" -m 50
+osBash "cd /infinite && supervisorctl stop ${serviceName} >/dev/null 2>&1; supervisorctl remove ${serviceName} >/dev/null 2>&1"
+osCliCapture services delete -n "${serviceName}"
+assertCliStatus success "delete custom service missing from supervisor"
+assertCliExitCode 0 "delete custom service missing from supervisor exit code"
+waitForCliJq 60 "deleted service missing from supervisor is absent" \
+	".body.installedServices | map(select(.name == \"${serviceName}\")) | length == 0" \
+	services get -n "${serviceName}" -m 50
+
 osCliCapture services create-custom -n 'Invalid Service Name' -t other -c '/bin/sleep infinity' -w /tmp -a false
 assertCliStatus userError "create custom service with invalid name fails"
 assertCliExitCode 64 "invalid service name exit code"

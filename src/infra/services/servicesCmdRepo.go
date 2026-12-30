@@ -107,6 +107,10 @@ func (repo *ServicesCmdRepo) runCmdSteps(
 	return nil
 }
 
+func (repo *ServicesCmdRepo) processManagerProcessIsMissing(output string) bool {
+	return strings.Contains(strings.ToLower(output), "no such process")
+}
+
 func (repo *ServicesCmdRepo) Start(name valueObject.ServiceName) error {
 	readFirstInstalledRequestDto := dto.ReadFirstInstalledServiceItemsRequest{
 		ServiceName: &name,
@@ -134,7 +138,7 @@ func (repo *ServicesCmdRepo) Start(name valueObject.ServiceName) error {
 	}).Run()
 	if err != nil {
 		combinedOutput := startOutput + " " + err.Error()
-		if !strings.Contains(combinedOutput, "no such process") {
+		if !repo.processManagerProcessIsMissing(combinedOutput) {
 			return errors.New("ProcessManagerStartError: " + combinedOutput)
 		}
 
@@ -188,7 +192,14 @@ func (repo *ServicesCmdRepo) Stop(name valueObject.ServiceName) error {
 	}).Run()
 	if err != nil {
 		combinedOutput := stopOutput + " " + err.Error()
-		return errors.New("ProcessManagerStopError: " + combinedOutput)
+		if !repo.processManagerProcessIsMissing(combinedOutput) {
+			return errors.New("ProcessManagerStopError: " + combinedOutput)
+		}
+
+		slog.Debug(
+			"ProcessManagerStopSkippedMissingProcess",
+			slog.String("serviceName", serviceEntity.Name.String()),
+		)
 	}
 
 	time.Sleep(1 * time.Second)
@@ -897,7 +908,14 @@ func (repo *ServicesCmdRepo) Delete(name valueObject.ServiceName) error {
 	}).Run()
 	if err != nil {
 		combinedOutput := removeOutput + " " + err.Error()
-		return errors.New("ProcessManagerRemoveError: " + combinedOutput)
+		if !repo.processManagerProcessIsMissing(combinedOutput) {
+			return errors.New("ProcessManagerRemoveError: " + combinedOutput)
+		}
+
+		slog.Debug(
+			"ProcessManagerRemoveSkippedMissingProcess",
+			slog.String("serviceName", serviceNameStr),
+		)
 	}
 
 	err = repo.persistentDbSvc.Handler.

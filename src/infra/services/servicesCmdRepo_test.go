@@ -10,6 +10,40 @@ import (
 	tkValueObject "github.com/goinfinite/tk/src/domain/valueObject"
 )
 
+func TestProcessManagerProcessIsMissing(testHandle *testing.T) {
+	testCases := []struct {
+		name           string
+		output         string
+		expectedResult bool
+	}{
+		{
+			name: "MissingProcessError",
+			output: "backend: ERROR (no such process) " +
+				"{\"stdErr\":\"\",\"exitCode\":1}",
+			expectedResult: true,
+		},
+		{
+			name:           "UnrelatedProcessManagerError",
+			output:         "ERROR (spawn error)",
+			expectedResult: false,
+		},
+	}
+
+	for _, testCase := range testCases {
+		testHandle.Run(testCase.name, func(subtest *testing.T) {
+			actualResult := (&ServicesCmdRepo{}).processManagerProcessIsMissing(
+				testCase.output,
+			)
+			if actualResult != testCase.expectedResult {
+				subtest.Errorf(
+					"UnexpectedResult: expected %t, got %t for %q",
+					testCase.expectedResult, actualResult, testCase.output,
+				)
+			}
+		})
+	}
+}
+
 func TestServiceCmdRepo(t *testing.T) {
 	testHelpers.LoadEnvVars()
 	persistentDbSvc, _ := internalDbInfra.NewPersistentDatabaseService()
