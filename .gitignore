@@ -20,6 +20,7 @@ tests/ui/browser/storageState.json
 # Local notes and tooling.
 tmp/
 TODO.md
+todo.md
 .agents
 .agents/
 .memory/
