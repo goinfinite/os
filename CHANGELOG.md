@@ -9,6 +9,14 @@ docs(api): document body-based database user route
 test(ui): cover static swagger specs and database user route
 docs: update guides for the upgrade
 chore: bump version to 0.4.0
+fix(container): keep nginx upgraded and rotate logs
+fix(runtime): repair php aliases and error reporting
+fix(services): delete services missing from supervisor
+fix(terminal): inherit allowlisted container environment
+fix(ui): explain super admin privileges
+chore(deps): bump goinfinite/ui to v0.4.2
+docs: document read-path IP policy
+chore: update local tooling configuration
 
 0.3.5 - 2026/09/17
 feat(terminal): add persistent terminal sessions backed by tmux
