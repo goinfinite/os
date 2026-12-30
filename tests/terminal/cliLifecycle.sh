@@ -34,6 +34,15 @@ nobodySocket="os-${accountUsername}-nobody"
 assertCommandSucceeds "tmux session exists on the nobody socket" \
 	osBash "su -s /bin/bash nobody -c 'tmux -L ${nobodySocket} list-sessions -F \"#{session_name}\"' | grep -q 'os-managed-${terminalSessionId}'"
 
+assertCommandSucceeds "nobody session inherits PRIMARY_VHOST" \
+	osBash "su -s /bin/bash nobody -c 'tmux -L ${nobodySocket} show-environment -g' | grep -q '^PRIMARY_VHOST='"
+assertCommandSucceeds "nobody session inherits the container marker" \
+	osBash "su -s /bin/bash nobody -c 'tmux -L ${nobodySocket} show-environment -g' | grep -q '^container='"
+assertCommandFails "nobody session omits the JWT secret" \
+	osBash "su -s /bin/bash nobody -c 'tmux -L ${nobodySocket} show-environment -g' | grep -q '^JWT_SECRET='"
+assertCommandFails "nobody session omits the account API key secret" \
+	osBash "su -s /bin/bash nobody -c 'tmux -L ${nobodySocket} show-environment -g' | grep -q '^ACCOUNT_API_KEY_SECRET='"
+
 osCliCapture terminal list -i "${terminalSessionId}"
 assertCliJq '.body.terminalSessions[0].name == null' "unnamed session exposes no name"
 
@@ -84,6 +93,15 @@ assertCliJq ".body.workingDir == \"/home/${accountUsername}\"" "account user ses
 
 assertCommandSucceeds "tmux session exists on the account socket" \
 	osBash "su - ${accountUsername} -c 'tmux list-sessions -F \"#{session_name}\"' | grep -q 'os-managed-${accountUserSessionId}'"
+
+assertCommandSucceeds "account user session inherits PRIMARY_VHOST" \
+	osBash "su - ${accountUsername} -c 'tmux show-environment -g' | grep -q '^PRIMARY_VHOST='"
+assertCommandSucceeds "account user session inherits the container marker" \
+	osBash "su - ${accountUsername} -c 'tmux show-environment -g' | grep -q '^container='"
+assertCommandFails "account user session omits the JWT secret" \
+	osBash "su - ${accountUsername} -c 'tmux show-environment -g' | grep -q '^JWT_SECRET='"
+assertCommandFails "account user session omits the account API key secret" \
+	osBash "su - ${accountUsername} -c 'tmux show-environment -g' | grep -q '^ACCOUNT_API_KEY_SECRET='"
 
 osCliCapture terminal delete -i "${accountUserSessionId}"
 assertCliStatus success "delete the account user terminal session"

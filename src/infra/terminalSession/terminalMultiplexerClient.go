@@ -30,8 +30,18 @@ const (
 		"#{" + terminalMultiplexerNameOption + "}"
 )
 
-var terminalMultiplexerServerAbsentRegex = regexp.MustCompile(
-	`(?im)^(no server running|no sessions|error connecting to).*$`,
+var (
+	terminalMultiplexerServerAbsentRegex = regexp.MustCompile(
+		`(?im)^(no server running|no sessions|error connecting to).*$`,
+	)
+	terminalEnvironmentAllowedNames = map[string]struct{}{
+		"PRIMARY_VHOST": {},
+		"HOSTNAME":      {},
+		"container":     {},
+		"PWD":           {},
+		"SSH_AUTH_SOCK": {},
+		"TZ":            {},
+	}
 )
 
 type TerminalMultiplexerSession struct {
@@ -90,33 +100,87 @@ func (client *TerminalMultiplexerClient) buildSessionName(
 	return TerminalSessionNamePrefix + terminalSessionId.String()
 }
 
-func (client *TerminalMultiplexerClient) buildAccountShellEnvironment() []string {
+func (client *TerminalMultiplexerClient) isAllowedEnvironmentEntry(
+	environmentEntry string,
+) bool {
+	environmentName, _, _ := strings.Cut(environmentEntry, "=")
+	_, isAllowedName := terminalEnvironmentAllowedNames[environmentName]
+	if isAllowedName {
+		return true
+	}
+
+	return strings.HasPrefix(environmentName, "LC_")
+}
+
+func (client *TerminalMultiplexerClient) buildRunAsEnvironmentOverrides() []string {
 	runAsUsernameStr := client.runAsUsername.String()
-	environment := []string{
+	accountHomeDir := infraEnvs.UserDataBaseDirectory + "/" +
+		client.accountUsername.String()
+	homeDir := accountHomeDir
+	miseDataDir := accountHomeDir + "/.local/share/mise"
+	miseConfigDir := accountHomeDir + "/.config/mise"
+	miseStateDir := accountHomeDir + "/.local/state/mise"
+	miseCacheDir := accountHomeDir + "/.cache/mise"
+
+	if client.runAsUsername == valueObject.UsernameNobody {
+		homeDir = infraEnvs.ApplicationRootDir
+		miseDataDir = infraEnvs.ToolchainDataDir
+		miseConfigDir = infraEnvs.ToolchainDataDir + "/config"
+		miseStateDir = infraEnvs.ToolchainDataDir + "/state"
+		miseCacheDir = infraEnvs.ToolchainDataDir + "/cache"
+	}
+
+	standardPath := "/usr/local/sbin:/usr/local/bin:" +
+		"/usr/sbin:/usr/bin:/sbin:/bin"
+	return []string{
 		"USER=" + runAsUsernameStr,
 		"LOGNAME=" + runAsUsernameStr,
 		"SHELL=/bin/bash",
 		"TERM=xterm-256color",
 		"LANG=C.UTF-8",
+		"HOME=" + homeDir,
+		"PATH=" + homeDir + "/.local/bin:" + standardPath,
+		"MISE_DATA_DIR=" + miseDataDir,
+		"MISE_CONFIG_DIR=" + miseConfigDir,
+		"MISE_STATE_DIR=" + miseStateDir,
+		"MISE_CACHE_DIR=" + miseCacheDir,
+	}
+}
+
+func (client *TerminalMultiplexerClient) mergeEnvironmentEntries(
+	inheritedEntries, overrideEntries []string,
+) []string {
+	overrideNames := map[string]struct{}{}
+	for _, overrideEntry := range overrideEntries {
+		overrideName, _, _ := strings.Cut(overrideEntry, "=")
+		overrideNames[overrideName] = struct{}{}
 	}
 
-	accountHomeDir := infraEnvs.UserDataBaseDirectory + "/" + client.accountUsername.String()
-	if client.runAsUsername == valueObject.UsernameNobody {
-		return append(environment,
-			"HOME="+infraEnvs.ApplicationRootDir,
-			"MISE_DATA_DIR="+infraEnvs.ToolchainDataDir,
-			"MISE_CONFIG_DIR="+infraEnvs.ToolchainDataDir+"/config",
-			"MISE_STATE_DIR="+infraEnvs.ToolchainDataDir+"/state",
-			"MISE_CACHE_DIR="+infraEnvs.ToolchainDataDir+"/cache",
-		)
+	mergedEntries := []string{}
+	for _, inheritedEntry := range inheritedEntries {
+		inheritedName, _, _ := strings.Cut(inheritedEntry, "=")
+		if _, isOverridden := overrideNames[inheritedName]; isOverridden {
+			continue
+		}
+
+		mergedEntries = append(mergedEntries, inheritedEntry)
 	}
 
-	return append(environment,
-		"HOME="+accountHomeDir,
-		"MISE_DATA_DIR="+accountHomeDir+"/.local/share/mise",
-		"MISE_CONFIG_DIR="+accountHomeDir+"/.config/mise",
-		"MISE_STATE_DIR="+accountHomeDir+"/.local/state/mise",
-		"MISE_CACHE_DIR="+accountHomeDir+"/.cache/mise",
+	return append(mergedEntries, overrideEntries...)
+}
+
+func (client *TerminalMultiplexerClient) buildAccountShellEnvironment() []string {
+	inheritedEntries := []string{}
+	for _, environmentEntry := range os.Environ() {
+		if !client.isAllowedEnvironmentEntry(environmentEntry) {
+			continue
+		}
+
+		inheritedEntries = append(inheritedEntries, environmentEntry)
+	}
+
+	return client.mergeEnvironmentEntries(
+		inheritedEntries, client.buildRunAsEnvironmentOverrides(),
 	)
 }
 
@@ -380,12 +444,11 @@ func (client *TerminalMultiplexerClient) Attach(
 	terminalSessionId valueObject.TerminalSessionId,
 ) (repository.TerminalSessionAttachHandle, error) {
 	attachArgs := client.BuildAttachArgs(terminalSessionId)
-	attachCmd := exec.Command("tmux", attachArgs...) // NOSONAR - every PATH directory is root-owned and fixed; the run-as user cannot write to any of them.
-	attachCmd.Dir = infraEnvs.ApplicationRootDir
-	attachCmd.Env = append(
-		client.buildAccountShellEnvironment(),
-		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+	attachCmd := exec.Command( // NOSONAR - every PATH directory is root-owned and fixed; the run-as user cannot write to any of them.
+		"tmux", attachArgs...,
 	)
+	attachCmd.Dir = infraEnvs.ApplicationRootDir
+	attachCmd.Env = client.buildAccountShellEnvironment()
 	attachCmd.SysProcAttr = &syscall.SysProcAttr{
 		Credential: &syscall.Credential{
 			Uid: client.userId,

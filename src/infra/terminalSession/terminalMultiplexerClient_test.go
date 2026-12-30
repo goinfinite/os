@@ -198,6 +198,42 @@ func TestAccountShellEnvironment(t *testing.T) {
 		t.Fatalf("NewUsernameFailed: %v", err)
 	}
 
+	inheritedVariables := map[string]string{
+		"PRIMARY_VHOST": "test.example.com",
+		"HOSTNAME":      "test-host",
+		"container":     "podman",
+		"PWD":           "/app",
+		"SSH_AUTH_SOCK": "/tmp/ssh-agent.sock",
+		"TZ":            "UTC",
+		"LC_ALL":        "C.UTF-8",
+		"LC_MESSAGES":   "C.UTF-8",
+	}
+	for variableName, variableValue := range inheritedVariables {
+		t.Setenv(variableName, variableValue)
+	}
+	t.Setenv("HOME", "/root")
+	t.Setenv("USER", "root")
+	t.Setenv("PATH", "/root/bin")
+
+	disallowedVariableNames := []string{
+		"CUSTOM_SAFE",
+		"DATABASE_URL",
+		"HTTP_PROXY",
+		"JWT_SECRET",
+		"ACCOUNT_API_KEY_SECRET",
+		"CUSTOM_TOKEN",
+		"API_KEY",
+		"DB_PASSWORD",
+		"DB_PASSWD",
+		"PGPASSWORD",
+		"MYSQL_PWD",
+		"REDISCLI_AUTH",
+	}
+	for _, variableName := range disallowedVariableNames {
+		t.Setenv(variableName, "secret-value")
+	}
+
+	standardPath := "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 	testCases := []struct {
 		name                string
 		runAsUsername       valueObject.Username
@@ -209,6 +245,7 @@ func TestAccountShellEnvironment(t *testing.T) {
 			expectedEnvironment: map[string]string{
 				"HOME":            "/home/dev",
 				"USER":            "dev",
+				"PATH":            "/home/dev/.local/bin:" + standardPath,
 				"MISE_DATA_DIR":   "/home/dev/.local/share/mise",
 				"MISE_CONFIG_DIR": "/home/dev/.config/mise",
 				"MISE_STATE_DIR":  "/home/dev/.local/state/mise",
@@ -221,6 +258,7 @@ func TestAccountShellEnvironment(t *testing.T) {
 			expectedEnvironment: map[string]string{
 				"HOME":            "/app",
 				"USER":            "nobody",
+				"PATH":            "/app/.local/bin:" + standardPath,
 				"MISE_DATA_DIR":   infraEnvs.ToolchainDataDir,
 				"MISE_CONFIG_DIR": infraEnvs.ToolchainDataDir + "/config",
 				"MISE_STATE_DIR":  infraEnvs.ToolchainDataDir + "/state",
@@ -238,13 +276,32 @@ func TestAccountShellEnvironment(t *testing.T) {
 
 			environment := map[string]string{}
 			for _, variable := range client.buildAccountShellEnvironment() {
-				name, value, _ := strings.Cut(variable, "=")
-				environment[name] = value
+				variableName, variableValue, _ := strings.Cut(variable, "=")
+				environment[variableName] = variableValue
 			}
 
-			for name, expectedValue := range testCase.expectedEnvironment {
-				if environment[name] != expectedValue {
-					t.Errorf("Expected %s=%s, got %s", name, expectedValue, environment[name])
+			for variableName, expectedValue := range testCase.expectedEnvironment {
+				if environment[variableName] != expectedValue {
+					t.Errorf(
+						"Expected %s=%s, got %s",
+						variableName, expectedValue, environment[variableName],
+					)
+				}
+			}
+
+			for variableName, expectedValue := range inheritedVariables {
+				if environment[variableName] != expectedValue {
+					t.Errorf(
+						"Expected inherited %s=%s, got %s",
+						variableName, expectedValue, environment[variableName],
+					)
+				}
+			}
+
+			for _, variableName := range disallowedVariableNames {
+				_, variableExists := environment[variableName]
+				if variableExists {
+					t.Errorf("Expected disallowed %s to be absent", variableName)
 				}
 			}
 		})
