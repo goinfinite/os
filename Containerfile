@@ -10,10 +10,30 @@ RUN apt-get update && apt-get upgrade -y \
 
 RUN curl -sL --proto '=https' --tlsv1.2 "https://nginx.org/keys/nginx_signing.key" | gpg --dearmor >"/usr/share/keyrings/nginx-archive-keyring.gpg" \
 	&& echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian $(lsb_release -cs) nginx" >"/etc/apt/sources.list.d/nginx.list" \
-	&& DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nginx logrotate \
-	&& mkdir -p /app/conf/pki \
+	&& apt-get update \
+	&& DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+		-o Dpkg::Options::=--force-confold nginx logrotate \
+	&& mkdir -p /etc/nginx/modules-enabled /app/conf/pki \
 	&& chown root:nogroup /app \
-	&& chmod 1775 /app
+	&& chmod 1775 /app \
+	&& apt-get -s upgrade > /tmp/apt-upgrade-simulation.log \
+	&& ! grep -qi 'kept back' /tmp/apt-upgrade-simulation.log \
+	&& rm -f /tmp/apt-upgrade-simulation.log \
+	&& printf '%s\n' \
+		'/app/logs/*/*.log {' \
+		'    daily' \
+		'    rotate 30' \
+		'    maxage 30' \
+		'    maxsize 10M' \
+		'    missingok' \
+		'    notifempty' \
+		'    compress' \
+		'    copytruncate' \
+		'}' >/etc/logrotate.d/app-logs \
+	&& printf '%s\n' \
+		'DPkg::Post-Invoke {' \
+		'  "[ -S /run/supervisor.sock ] && cd /infinite && /usr/bin/supervisorctl status nginx 2>/dev/null | grep -q RUNNING && /usr/bin/supervisorctl restart nginx >/dev/null 2>&1 || true";' \
+		'};' >/etc/apt/apt.conf.d/99restart-nginx
 
 RUN curl -sL --proto '=https' --tlsv1.2 "https://mise.run" \
 	| MISE_INSTALL_PATH=/usr/local/bin/mise sh \
@@ -56,7 +76,8 @@ FROM base AS runtime
 
 RUN cp /etc/apt/apt.conf.d/50unattended-upgrades /etc/apt/apt.conf.d/52unattended-upgrades-local \
   && sed -i '/codename=\${distro_codename}-security,label=Debian-Security";/a\\        "origin=nginx,archive=stable,label=nginx";' /etc/apt/apt.conf.d/52unattended-upgrades-local \
-  && grep -q 'origin=nginx,archive=stable,label=nginx' /etc/apt/apt.conf.d/52unattended-upgrades-local || (echo "ErrorEditingUnattendedUpgradesConfigFile" && exit 1)
+  && grep -q 'origin=nginx,archive=stable,label=nginx' /etc/apt/apt.conf.d/52unattended-upgrades-local || (echo "ErrorEditingUnattendedUpgradesConfigFile" && exit 1) \
+  && printf 'Dpkg::Options { "--force-confold"; };\n' >> /etc/apt/apt.conf.d/52unattended-upgrades-local
 
 COPY /bin/os /infinite/os
 
