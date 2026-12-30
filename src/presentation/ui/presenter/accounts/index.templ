@@ -83,7 +83,9 @@ templ AccountsTable(accountsEntities []entity.Account) {
 				<!-- AccountsTable Items -->
 				for _, accountEntity := range accountsEntities {
 					<tr class="*:px-5 *:py-3 border-b border-neutral-50/10 text-center even:bg-neutral-500/5">
-						@templ.JSONScript("secureAccessPublicKeys_"+accountEntity.Id.String(), accountEntity.SecureAccessPublicKeys)
+						<th class="hidden">
+							@templ.JSONScript("secureAccessPublicKeys_"+accountEntity.Id.String(), accountEntity.SecureAccessPublicKeys)
+						</th>
 						<td class="w-1/5 text-left">
 							<div class="flex items-center">
 								{ accountEntity.Username.String() }

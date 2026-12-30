@@ -92,7 +92,9 @@ templ MarketplaceInstalledItemsTable(
 		<tbody>
 			for _, installedItem := range installedItemsList {
 				<tr class="odd:bg-os-300 even:bg-os-500 border-b border-neutral-500 border-opacity-30 text-center">
-					@templ.JSONScript("installedMarketplaceItem_"+installedItem.Id.String(), installedItem)
+					<th class="hidden">
+						@templ.JSONScript("installedMarketplaceItem_"+installedItem.Id.String(), installedItem)
+					</th>
 					<th scope="row" class="w-1/6 px-5 py-3 text-left font-normal">
 						<div class="inline-flex items-center">
 							<img class="mr-2 h-10 w-10 rounded-full" src={ installedItem.AvatarUrl.String() }/>

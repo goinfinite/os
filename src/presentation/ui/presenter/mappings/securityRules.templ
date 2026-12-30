@@ -91,7 +91,9 @@ templ MappingSecurityRulesTable(mappingSecurityRuleEntities []entity.MappingSecu
 			<tbody>
 				for _, secRuleEntity := range mappingSecurityRuleEntities {
 					<tr class="*:py-4 *:px-2.5 border-b border-neutral-50/10 text-center text-sm last:border-b-0 even:bg-neutral-500/5">
-						@templ.JSONScript("secRuleEntity_"+secRuleEntity.Id.String(), secRuleEntity)
+						<th class="hidden">
+							@templ.JSONScript("secRuleEntity_"+secRuleEntity.Id.String(), secRuleEntity)
+						</th>
 						<td class="text-left">
 							<p class="font-bold">
 								{ secRuleEntity.Name.String() } <span class="text-secondary-500 text-[0.6rem] font-normal">#{ secRuleEntity.Id.String() }</span>

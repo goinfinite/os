@@ -76,7 +76,9 @@ templ SslPairsTable(sslPairEntities []entity.SslPair) {
 						{{ pairTrClasses += " bg-red-900/15 even:bg-red-900/25" }}
 					}
 					<tr class={ pairTrClasses }>
-						@templ.JSONScript("sslPairEntity_"+sslPairEntity.Id.String(), sslPairEntity)
+						<th class="hidden">
+							@templ.JSONScript("sslPairEntity_"+sslPairEntity.Id.String(), sslPairEntity)
+						</th>
 						<td class="text-left">
 							<p class="font-bold">{ sslPairEntity.VirtualHostHostname.String() }</p>
 							<p class="text-infinite-500 text-[0.6rem]">#{ sslPairEntity.Id.String()[0:12] }</p>

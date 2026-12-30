@@ -366,7 +366,9 @@ templ FilesExplorer(unixFilesList []entity.UnixFile) {
 					@click={ "handleSelectSourcePath('" + fileEntity.Name.String() + "')" }
 					@dblclick={ fileTableRowDoubleClick }
 				>
-					@templ.JSONScript("fileEntity_"+fileEntity.Name.String(), fileEntity)
+					<th class="hidden">
+						@templ.JSONScript("fileEntity_"+fileEntity.Name.String(), fileEntity)
+					</th>
 					<td class="w-0.5/10">
 						@componentForm.CheckboxInput(componentForm.CheckboxInputDto{
 							Id:                     "selectSourcePath_" + fileEntity.Name.String(),
