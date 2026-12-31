@@ -20,6 +20,10 @@ chore: update local tooling configuration
 fix(vhost): return validation errors after rollback
 fix(ui): move table JSONScript elements into cells
 feat(ui): support more file editor formats
+feat(files): move multiple files into a directory
+feat(ui): refine file manager layout and controls
+fix(ui): align super admin privilege hint
+feat(dev): allow configuring dev bind address
 
 0.3.5 - 2026/09/17
 feat(terminal): add persistent terminal sessions backed by tmux
