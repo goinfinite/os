@@ -24,6 +24,8 @@ feat(files): move multiple files into a directory
 feat(ui): refine file manager layout and controls
 fix(ui): align super admin privilege hint
 feat(dev): allow configuring dev bind address
+chore(deps): bump goinfinite/ui to v0.4.3
+refactor(ui): migrate file manager controls to goinfinite/ui
 
 0.3.5 - 2026/09/17
 feat(terminal): add persistent terminal sessions backed by tmux
