@@ -173,17 +173,17 @@ templ CreateAccountForm() {
 					Label:              "Username",
 					BindModelValuePath: "account.username",
 				})
-				<div class="flex w-1/4 justify-center">
+				<div class="flex w-1/4 flex-col items-center justify-center gap-1">
 					@componentForm.CheckboxInputSwitchToggle(componentForm.CheckboxInputSwitchToggleDto{
 						Id:            "isSuperAdmin",
 						Label:         "Super Admin",
 						BindModelPath: "account.isSuperAdmin",
 					})
+					<p class="text-center text-xs text-neutral-400">
+						Super admins hold sudo privileges.
+					</p>
 				</div>
 			</div>
-			<p class="text-center text-xs text-neutral-400">
-				Super admins hold sudo privileges.
-			</p>
 			@componentForm.PasswordInput(componentForm.PasswordInputDto{
 				Id:                                "password",
 				Label:                             "Password",
@@ -226,16 +226,16 @@ templ UpdateAccountForm() {
 				ShouldIncludeGenRandomPassBtn:     true,
 				ShouldIncludePassStrengthCriteria: true,
 			})
-			<div class="flex justify-end">
+			<div class="flex flex-col items-start gap-1">
 				@componentForm.CheckboxInputSwitchToggle(componentForm.CheckboxInputSwitchToggleDto{
 					Id:            "isSuperAdmin",
 					Label:         "Super Admin",
 					BindModelPath: "account.isSuperAdmin",
 				})
+				<p class="text-left text-xs text-neutral-400">
+					Super admins hold sudo privileges.
+				</p>
 			</div>
-			<p class="text-right text-xs text-neutral-400">
-				Super admins hold sudo privileges.
-			</p>
 		</div>
 		@componentForm.SubmitButton(
 			"update-account-button", "Update", "ph-check-fat",
