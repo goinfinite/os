@@ -19,6 +19,7 @@ devHostName="goinfinite.app"
 devApiPort="1618"
 devAccountUser="dev"
 devAccountPassword="abc123!"
+devBindAddress="${DEV_BUILD_BIND_ADDRESS:-127.0.0.1}"
 apiServeWaitSeconds=120
 validBuildModes=(http http-unpriv ols no-cache)
 buildMode=""
@@ -81,17 +82,17 @@ removePublishedProcessId() {
 ## PortPublishing
 #
 exposedPortsBuilder() {
-  local ports="-p 127.0.0.1:${devApiPort}:${devApiPort}"
+  local ports="-p ${devBindAddress}:${devApiPort}:${devApiPort}"
 
   case ${1} in
   http)
-    ports="${ports} -p 127.0.0.1:80:80 -p 127.0.0.1:443:443"
+    ports="${ports} -p ${devBindAddress}:80:80 -p ${devBindAddress}:443:443"
     ;;
   http-unpriv)
-    ports="${ports} -p 127.0.0.1:8080:80 -p 127.0.0.1:8443:443"
+    ports="${ports} -p ${devBindAddress}:8080:80 -p ${devBindAddress}:8443:443"
     ;;
   ols)
-    ports="${ports} -p 127.0.0.1:7080:7080"
+    ports="${ports} -p ${devBindAddress}:7080:7080"
     ;;
   esac
 
