@@ -44,7 +44,7 @@ templ FileManagerIndex(
 				<div class="flex min-w-0 flex-1 flex-col bg-primary-400/40">
 					@FileExplorerFileActions()
 					<div class="flex h-16 items-center border-b border-neutral-500/30">
-						@FilesExplorerSearchBar("accessWorkingDirPath()")
+						@FilesExplorerAddressBar("accessWorkingDirPath()")
 					</div>
 					<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-neutral-50/5">
 						@FilesExplorer(readFilesResponseDto.Files)
@@ -73,222 +73,172 @@ templ FileManagerIndex(
 	</div>
 }
 
-templ FilesExplorerSearchBar(onClick string) {
-	<!-- FilesExplorerToolbar SearchBar -->
+templ FilesExplorerAddressBar(onClick string) {
+	<!-- FilesExplorerToolbar AddressBar -->
 	<div
-		class="flex h-full w-full items-center [&>div]:h-full [&_fieldset]:!mt-0 [&_fieldset]:h-full [&_fieldset]:!rounded-md [&_fieldset]:!border-primary-200 [&_fieldset]:!bg-primary-300 [&_fieldset>div]:h-full [&_fieldset>div>div]:!mt-0 [&_fieldset>div>span]:!mt-0 [&_input]:!py-0 [&_legend]:hidden"
+		class="flex h-full w-full items-center [&>div]:h-full [&_fieldset]:!mt-0 [&_fieldset]:h-full [&_fieldset]:!rounded-none [&_fieldset]:!border-primary-200 [&_fieldset]:!bg-primary-300 [&_fieldset>div]:h-full [&_fieldset>div>div]:!mt-0 [&_fieldset>div>span]:!mt-0 [&_input]:!py-0 [&_legend]:hidden"
 		@keyup.enter={ onClick }
 	>
 		@uiForm.InputField(uiForm.InputFieldSettings{
-			InputType:                         uiForm.InputTypeText,
-			InputName:                         "desiredWorkingDirPath",
-			InputId:                           "fileExplorerSourcePath",
-			Label:                             "Search and open another directory.",
-			TwoWayStatePath:                   "desiredWorkingDirPath",
-			IconLeft:                          "ph-folder",
-			Size:                              uiForm.InputFieldSizeXl,
-			HintValue:                         "Search and open another directory.",
-			HintDisplay:                       uiForm.InputHintDisplayTooltip,
-			HintDisplayTooltipBackgroundColor: "os-400",
-			AffixRightComponent:               FilesExplorerOpenButton(onClick),
+			InputType:           uiForm.InputTypeText,
+			InputName:           "desiredWorkingDirPath",
+			InputId:             "fileExplorerSourcePath",
+			Label:               "Directory Path",
+			TwoWayStatePath:     "desiredWorkingDirPath",
+			IconLeft:            "ph-folder",
+			Size:                uiForm.InputFieldSizeXl,
+			AffixRightComponent: FilesExplorerAddressBarOpenButton(onClick),
 		})
 	</div>
 }
 
-templ FilesExplorerOpenButton(onClick string) {
-	<!-- FilesExplorerOpenButton -->
+templ FilesExplorerAddressBarOpenButton(onClick string) {
+	<!-- FilesExplorerAddressBarOpenButton -->
 	<div class="flex">
 		@uiControl.Button(uiControl.ButtonSettings{
-			IconLeft:               "ph-arrow-fat-lines-right",
-			AriaLabel:              "Open directory",
-			BackgroundColor:        "primary-400",
-			BackgroundColorHover:   "primary-200",
-			Shape:                  uiToolset.ShapeRounded,
-			Size:                   uiControl.ButtonSizeLg,
-			MinHeightClass:         "h-[3.75rem]",
-			OnClickFunc:            onClick,
-			OnClickPreventDefault:  true,
-			TooltipContent:         "Open directory",
-			TooltipBackgroundColor: "primary-200",
-			TooltipPosition:        uiToolset.TooltipPositionBottom,
+			IconLeft:              "ph-arrow-fat-lines-right",
+			AriaLabel:             "Open directory",
+			BackgroundColor:       "primary-400/50",
+			BackgroundColorHover:  "primary-200",
+			Shape:                 uiToolset.ShapeSquare,
+			Size:                  uiControl.ButtonSizeLg,
+			MinHeightClass:        "h-[3.75rem]",
+			OnClickFunc:           onClick,
+			OnClickPreventDefault: true,
 		})
 	</div>
+}
+
+templ FilesExplorerActionButton(
+	icon, label, onClick, disabledCondition, hideTextBelowBreakpoint string,
+) {
+	<div class={ "w-fit max-" + hideTextBelowBreakpoint + ":[&_button]:text-[0px]" }>
+		@uiControl.Button(uiControl.ButtonSettings{
+			IconLeft:                  icon,
+			IconSizeClass:             "text-xl",
+			Label:                     label,
+			AriaLabel:                 label,
+			IsDisabledOneWayStatePath: disabledCondition,
+			OnClickFunc:               onClick,
+			BackgroundColor:           "primary-300",
+			BackgroundColorHover:      "primary-200",
+			Shape:                     uiToolset.ShapeRounded,
+			Size:                      uiControl.ButtonSizeMd,
+			TooltipContent:            label,
+			TooltipBackgroundColor:    "primary-200",
+			TooltipPosition:           uiToolset.TooltipPositionBottom,
+		})
+	</div>
+}
+
+templ FilesExplorerIconButton(icon, label, onClick string) {
+	@uiControl.Button(uiControl.ButtonSettings{
+		IconLeft:               icon,
+		IconSizeClass:          "text-xl",
+		AriaLabel:              label,
+		OnClickFunc:            onClick,
+		BackgroundColor:        "primary-300",
+		BackgroundColorHover:   "primary-200",
+		Shape:                  uiToolset.ShapeRounded,
+		Size:                   uiControl.ButtonSizeMd,
+		TooltipContent:         label,
+		TooltipBackgroundColor: "primary-200",
+		TooltipPosition:        uiToolset.TooltipPositionBottom,
+	})
+}
+
+templ FilesExplorerSubmitButton(label, icon, onClick string) {
+	@uiControl.Button(uiControl.ButtonSettings{
+		Label:                label,
+		IconLeft:             icon,
+		BackgroundColor:      "secondary-500",
+		BackgroundColorHover: "secondary-300",
+		IsSubmit:             true,
+		IsFullWidth:          true,
+		OnClickFunc:          onClick,
+		TextCase:             uiToolset.TextCaseLower,
+	})
 }
 
 templ FileExplorerPrimaryActions() {
 	<!-- FileExplorerPrimaryActions -->
 	<div class="flex flex-wrap items-center justify-center gap-1.5">
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                    "ph-file-plus",
-					Description:             "Create File",
-					DefaultColor:            "primary-800",
-					HoverColor:              "primary-200",
-					OnClick:                 "openCreateFileModal()",
-					HideTextBelowBreakpoint: "[150rem]",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                    "ph-folder-plus",
-					Description:             "Create Directory",
-					DefaultColor:            "primary-800",
-					HoverColor:              "primary-200",
-					OnClick:                 "openCreateDirectoryModal()",
-					HideTextBelowBreakpoint: "[150rem]",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                    "ph-upload-simple",
-					Description:             "Upload File(s)",
-					DefaultColor:            "primary-800",
-					HoverColor:              "primary-200",
-					OnClick:                 "openUploadFilesModal()",
-					HideTextBelowBreakpoint: "[150rem]",
-				})
-				<template x-if={ "!currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "')" }>
-					@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-						Icon:         "ph-trash-simple",
-						TooltipText:  "Show Trash",
-						DefaultColor: "primary-800",
-						HoverColor:   "primary-200",
-						OnClick:      "desiredWorkingDirPath = '" + valueObject.UnixFilePathTrashDir.String() + "'; accessWorkingDirPath()",
-					})
-				</template>
-				<template x-if={ "currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "')" }>
-					@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-						Icon:         "ph-broom",
-						TooltipText:  "Empty Trash",
-						DefaultColor: "primary-800",
-						HoverColor:   "primary-200",
-						OnClick:      "openEmptyTrashModal()",
-					})
-				</template>
+		@FilesExplorerActionButton(
+			"ph-file-plus", "Create File", "openCreateFileModal()", "", "[150rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-folder-plus", "Create Directory", "openCreateDirectoryModal()", "", "[150rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-upload-simple", "Upload File(s)", "openUploadFilesModal()", "", "[150rem]",
+		)
+		<template x-if={ "!currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "')" }>
+			@FilesExplorerIconButton(
+				"ph-trash-simple", "Show Trash",
+				"desiredWorkingDirPath = '" + valueObject.UnixFilePathTrashDir.String() + "'; accessWorkingDirPath()",
+			)
+		</template>
+		<template x-if={ "currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "')" }>
+			@FilesExplorerIconButton("ph-broom", "Empty Trash", "openEmptyTrashModal()")
+		</template>
 	</div>
 }
 
 templ FileExplorerFileActions() {
 	<!-- FileExplorerFileActions -->
 	<div class="flex flex-wrap items-center justify-center gap-3 border-b border-neutral-500/30 px-4 py-3">
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-download-simple",
-					Description:               "Download",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "downloadFile()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length !== 1",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-code",
-					Description:               "Edit",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "openUpdateFileContentModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "shouldUpdateFileContentButtonBeDeactivate",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-truck",
-					Description:               "Move",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "openMoveFilesModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length === 0",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-copy",
-					Description:               "Copy",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "openCopyFilesModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length !== 1",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-textbox",
-					Description:               "Rename",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "openRenameFileModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length !== 1",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-trash",
-					Description:               "Delete",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "') ? openEmptyTrashModal() : openMoveFilesToTrashModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length === 0",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-folder-lock",
-					Description:               "Permissions",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "openUpdateFilePermissionsModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length !== 1",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-file-zip",
-					Description:               "Compress",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "openCompressFilesModal()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "selectedFileNames.length === 0",
-				})
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                      "ph-split-horizontal",
-					Description:               "Extract",
-					DefaultColor:              "primary-800",
-					HoverColor:                "primary-200",
-					OnClick:                   "decompressFile()",
-					HideTextBelowBreakpoint:   "[75rem]",
-					DeactivateButtonCondition: "shouldDecompressFileButtonBeDeactivate",
-				})
+		@FilesExplorerActionButton(
+			"ph-download-simple", "Download", "downloadFile()",
+			"selectedFileNames.length !== 1", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-code", "Edit", "openUpdateFileContentModal()",
+			"shouldUpdateFileContentButtonBeDeactivate", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-truck", "Move", "openMoveFilesModal()",
+			"selectedFileNames.length === 0", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-copy", "Copy", "openCopyFilesModal()",
+			"selectedFileNames.length !== 1", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-textbox", "Rename", "openRenameFileModal()",
+			"selectedFileNames.length !== 1", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-trash", "Delete",
+			"currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "') ? openEmptyTrashModal() : openMoveFilesToTrashModal()",
+			"selectedFileNames.length === 0", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-folder-lock", "Permissions", "openUpdateFilePermissionsModal()",
+			"selectedFileNames.length !== 1", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-file-zip", "Compress", "openCompressFilesModal()",
+			"selectedFileNames.length === 0", "[75rem]",
+		)
+		@FilesExplorerActionButton(
+			"ph-split-horizontal", "Extract", "decompressFile()",
+			"shouldDecompressFileButtonBeDeactivate", "[75rem]",
+		)
 	</div>
 }
 
 templ FileExplorerHistoryNavigation() {
 	<!-- FileExplorerHistoryNavigation -->
 	<div class="flex items-center justify-center gap-1">
-				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
-					Icon:                    "ph-house",
-					Description:             "Home",
-					DefaultColor:            "primary-400",
-					HoverColor:              "primary-200",
-					OnClick:                 "desiredWorkingDirPath = '" + valueObject.UnixFilePathAppWorkingDir.String() + "'; accessWorkingDirPath()",
-					HideTextBelowBreakpoint: "[107.5rem]",
-				})
-				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-					Icon:         "ph-arrows-clockwise",
-					TooltipText:  "Reload",
-					DefaultColor: "primary-400",
-					HoverColor:   "primary-200",
-					OnClick:      "reloadFileManagerContent()",
-				})
-				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-					Icon:         "ph-arrow-left",
-					TooltipText:  "Back",
-					DefaultColor: "primary-400",
-					HoverColor:   "primary-200",
-					OnClick:      "returnToPreviousWorkingDirPath()",
-				})
-				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-					Icon:         "ph-arrow-right",
-					TooltipText:  "Forward",
-					DefaultColor: "primary-400",
-					HoverColor:   "primary-200",
-					OnClick:      "goForwardToNextSourcePath()",
-				})
-				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-					Icon:         "ph-arrow-up",
-					TooltipText:  "Parent Directory",
-					DefaultColor: "primary-400",
-					HoverColor:   "primary-200",
-					OnClick:      "accessParentWorkingDirPath()",
-				})
+		@FilesExplorerActionButton(
+			"ph-house", "Home",
+			"desiredWorkingDirPath = '" + valueObject.UnixFilePathAppWorkingDir.String() + "'; accessWorkingDirPath()",
+			"", "[107.5rem]",
+		)
+		@FilesExplorerIconButton("ph-arrows-clockwise", "Reload", "reloadFileManagerContent()")
+		@FilesExplorerIconButton("ph-arrow-left", "Back", "returnToPreviousWorkingDirPath()")
+		@FilesExplorerIconButton("ph-arrow-right", "Forward", "goForwardToNextSourcePath()")
+		@FilesExplorerIconButton("ph-arrow-up", "Parent Directory", "accessParentWorkingDirPath()")
 	</div>
 }
 
@@ -446,7 +396,7 @@ templ CreateFileForm(
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
 	>
-		<div class="mb-6">
+		<div class="mb-6 pt-2">
 			<input name="mimeType" type="hidden" value={ mimeType.String() }/>
 			<input
 				name="filePath"
@@ -460,10 +410,9 @@ templ CreateFileForm(
 				AffixLeftStatePath: "currentWorkingDirPath + '/'",
 			})
 		</div>
-		@componentForm.SubmitButton(
-			"", "Create", "ph-check-fat",
+		@FilesExplorerSubmitButton(
+			"Create", "ph-check-fat",
 			closeFunction+"; setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
@@ -495,21 +444,21 @@ templ UploadFilesForm() {
 		hx-post="api/v1/files/upload/"
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
-		enctype="multipart/form-data"
+		hx-encoding="multipart/form-data"
 	>
 		<div class="mb-6">
 			<input name="destinationPath" type="hidden" :value="currentWorkingDirPath"/>
-			@componentForm.Dropzone(componentForm.DropzoneInputDto{
-				Id:                 "files",
-				Description:        "Any file is accepted",
-				AcceptAttribute:    "*/*",
-				AllowMultipleFiles: true,
+			@uiForm.FileUploadInput(uiForm.FileUploadInputSettings{
+				InputName:     "files",
+				InputId:       "files",
+				Label:         "Click to upload or drag and drop",
+				Description:   "Any file is accepted",
+				AcceptedTypes: []string{"*/*"},
 			})
 		</div>
-		@componentForm.SubmitButton(
-			"", "Upload", "ph-check-fat",
+		@FilesExplorerSubmitButton(
+			"Upload", "ph-check-fat",
 			"closeUploadFilesModal(); setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
@@ -528,21 +477,22 @@ templ UploadFilesModal() {
 templ UpdateFileContentForm() {
 	<script src="https://cdn.jsdelivr.net/npm/ace-builds@1.42.0/src-min-noconflict/ace.js" integrity="sha256-xO63TgTRfMoS8OQcRBnZp5SO5FOdiz5j1LIZ6D+lgeg=" crossorigin="anonymous"></script>
 	<form
+		id="update-file-content-form"
 		hx-put="api/v1/files/"
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
-		class="flex flex-col gap-2"
+		class="flex h-full min-h-0 flex-col gap-2"
 		@submit="file.content = codeEditorInstance.getValue(); closeUpdateFileContentModal()"
 		@htmx:after-request="$event.detail.successful && reloadFileManagerContent()"
 	>
-		<div class="bg-primary-800 grid grid-cols-2 rounded-md p-4">
+		<div class="bg-primary-800 grid grid-cols-2 rounded-md p-2">
 			<div class="flex items-center justify-start space-x-4">
 				<div class="flex space-x-2">
 					@uiControl.Button(uiControl.ButtonSettings{
 						IconLeft:               "ph-arrow-counter-clockwise",
 						OnClickFunc:            "codeEditorInstance.undo()",
 						OnClickPreventDefault:  true,
-						Size:                   uiControl.ButtonSizeLg,
+						Size:                   uiControl.ButtonSizeSm,
 						Shape:                  uiToolset.ShapeCircular,
 						BackgroundColor:        "primary-200",
 						BackgroundColorHover:   "primary-100",
@@ -554,7 +504,7 @@ templ UpdateFileContentForm() {
 						IconLeft:               "ph-arrow-clockwise",
 						OnClickFunc:            "codeEditorInstance.redo()",
 						OnClickPreventDefault:  true,
-						Size:                   uiControl.ButtonSizeLg,
+						Size:                   uiControl.ButtonSizeSm,
 						Shape:                  uiToolset.ShapeCircular,
 						BackgroundColor:        "primary-200",
 						BackgroundColorHover:   "primary-100",
@@ -568,7 +518,7 @@ templ UpdateFileContentForm() {
 						IconLeft:               "ph-minus",
 						OnClickFunc:            "resizeCodeEditorFont('decrease')",
 						OnClickPreventDefault:  true,
-						Size:                   uiControl.ButtonSizeLg,
+						Size:                   uiControl.ButtonSizeSm,
 						Shape:                  uiToolset.ShapeCircular,
 						BackgroundColor:        "primary-200",
 						BackgroundColorHover:   "primary-100",
@@ -581,7 +531,7 @@ templ UpdateFileContentForm() {
 						IconLeft:               "ph-plus",
 						OnClickFunc:            "resizeCodeEditorFont('increase')",
 						OnClickPreventDefault:  true,
-						Size:                   uiControl.ButtonSizeLg,
+						Size:                   uiControl.ButtonSizeSm,
 						Shape:                  uiToolset.ShapeCircular,
 						BackgroundColor:        "primary-200",
 						BackgroundColorHover:   "primary-100",
@@ -596,7 +546,7 @@ templ UpdateFileContentForm() {
 					IconLeft:               "ph-magnifying-glass",
 					OnClickFunc:            "codeEditorInstance.execCommand('find')",
 					OnClickPreventDefault:  true,
-					Size:                   uiControl.ButtonSizeLg,
+					Size:                   uiControl.ButtonSizeSm,
 					Shape:                  uiToolset.ShapeCircular,
 					BackgroundColor:        "primary-200",
 					BackgroundColorHover:   "primary-100",
@@ -608,7 +558,7 @@ templ UpdateFileContentForm() {
 					IconLeft:               "ph-download-simple",
 					OnClickFunc:            "downloadFile(); closeUpdateFileContentModal()",
 					OnClickPreventDefault:  true,
-					Size:                   uiControl.ButtonSizeLg,
+					Size:                   uiControl.ButtonSizeSm,
 					Shape:                  uiToolset.ShapeRounded,
 					BackgroundColor:        "primary-200",
 					BackgroundColorHover:   "infinite-500",
@@ -620,30 +570,31 @@ templ UpdateFileContentForm() {
 		</div>
 		<input name="sourcePath" type="hidden" :value="file.path"/>
 		<input name="encodedContent" type="hidden" :value="btoa(unescape(encodeURIComponent(file.content)))"/>
-		<div id="code-editor" class="relative min-h-[24rem] w-full" :style="isCodeEditorFullScreen && { height: 'calc(100vh - 15rem)' }"></div>
-		@uiControl.Button(uiControl.ButtonSettings{
-			Label:                "save changes",
-			IconLeft:             "ph-floppy-disk",
-			BackgroundColor:      "secondary-500",
-			BackgroundColorHover: "secondary-300",
-			IsSubmit:             true,
-			IsFullWidth:          true,
-		})
+		<div id="code-editor" class="relative min-h-[24rem] w-full flex-1"></div>
 	</form>
+}
+
+templ UpdateFileContentFooter() {
+	@uiControl.Button(uiControl.ButtonSettings{
+		Label:                "save changes",
+		IconLeft:             "ph-floppy-disk",
+		BackgroundColor:      "secondary-500",
+		BackgroundColorHover: "secondary-300",
+		IsSubmit:             true,
+		FormId:               "update-file-content-form",
+		IsFullWidth:          true,
+	})
 }
 
 templ UpdateFileContentModal() {
 	@uiDisplay.Modal(uiDisplay.ModalSettings{
 		MiddleContent:              UpdateFileContentForm(),
+		FooterContent:              UpdateFileContentFooter(),
 		TitleOneWayStatePath:       "'Update File Content (' + file.name + ')'",
-		InitialSize:                uiDisplay.ModalSizeXl,
-		CurrentSizeTwoWayStatePath: "codeEditorWindowSize",
-		ShouldHeightMatchContent:   true,
+		InitialSize:                uiDisplay.ModalSizeXxl,
 		BackdropColor:              "primary-950/80",
 		BackgroundColor:            "primary-400",
 		IsVisibleTwoWayStatePath:   "isUpdateFileContentModalOpen",
-		OnResizeFunc:               "isCodeEditorFullScreen = !isCodeEditorFullScreen; codeEditorInstance.resize()",
-		OnCloseFunc:                "resetCodeEditorWindowSize()",
 	})
 }
 
@@ -656,7 +607,7 @@ templ MoveFilesForm(
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
 	>
-		<div class="mb-6 space-y-2">
+		<div class="mb-6 flex flex-col gap-2 pt-2">
 			<template x-for="sourcePath in moveSourcePaths" :key="sourcePath">
 				<input name="sourcePaths" type="hidden" :value="sourcePath"/>
 			</template>
@@ -673,10 +624,9 @@ templ MoveFilesForm(
 				@DirectoriesTree(workingDirPath, unixFileTree)
 			</div>
 		</div>
-		@componentForm.SubmitButton(
-			"", "Move", "ph-arrow-square-out",
+		@FilesExplorerSubmitButton(
+			"Move", "ph-arrow-square-out",
 			"closeMoveFilesModal(); setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
@@ -704,7 +654,7 @@ templ CopyFilesForm(
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
 	>
-		<div class="mb-6 space-y-2">
+		<div class="mb-6 flex flex-col gap-2 pt-2">
 			<input name="sourcePath" type="hidden" :value="file.path"/>
 			<input name="destinationPath" type="hidden" :value="currentWorkingDirPath"/>
 			@componentForm.InputFieldReadOnly(
@@ -715,10 +665,9 @@ templ CopyFilesForm(
 				@DirectoriesTree(workingDirPath, unixFileTree)
 			</div>
 		</div>
-		@componentForm.SubmitButton(
-			"", "Copy", "ph-copy",
+		@FilesExplorerSubmitButton(
+			"Copy", "ph-copy",
 			"closeCopyFilesModal(); setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
@@ -743,7 +692,7 @@ templ RenameFileForm() {
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
 	>
-		<div class="mb-6">
+		<div class="mb-6 pt-2">
 			<input name="sourcePath" type="hidden" :value="file.path"/>
 			<input
 				name="destinationPath"
@@ -757,10 +706,9 @@ templ RenameFileForm() {
 				AffixLeftStatePath: "currentWorkingDirPath + '/'",
 			})
 		</div>
-		@componentForm.SubmitButton(
-			"", "Rename", "ph-pencil",
+		@FilesExplorerSubmitButton(
+			"Rename", "ph-pencil",
 			"closeRenameFileModal(); setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
@@ -815,22 +763,28 @@ templ UpdateFilePermissionsForm() {
 						{ strings.ToUpper(filePermissionClass[0:1]) + filePermissionClass[1:] }
 					</label>
 					<div class="mt-4 flex flex-col items-start">
-						{{ filePermissionTypesWithValues := map[string]string{"Read": "4", "Write": "2", "Execute": "1"} }}
-						for permissionType, permissionValue := range filePermissionTypesWithValues {
-							@componentForm.CheckboxInput(componentForm.CheckboxInputDto{
-								Label:                  permissionType,
-								OnChange:               "handleSelectPermission('" + filePermissionClass + "', " + permissionValue + ", $event.target.checked)",
-								BindIsCheckedCondition: "(file.permissions." + filePermissionClass + " & " + permissionValue + ") !== 0",
-							})
-						}
+						@componentForm.CheckboxInput(componentForm.CheckboxInputDto{
+							Label:                  "Read",
+							OnChange:               "handleSelectPermission('" + filePermissionClass + "', 4, $event.target.checked)",
+							BindIsCheckedCondition: "(file.permissions." + filePermissionClass + " & 4) !== 0",
+						})
+						@componentForm.CheckboxInput(componentForm.CheckboxInputDto{
+							Label:                  "Write",
+							OnChange:               "handleSelectPermission('" + filePermissionClass + "', 2, $event.target.checked)",
+							BindIsCheckedCondition: "(file.permissions." + filePermissionClass + " & 2) !== 0",
+						})
+						@componentForm.CheckboxInput(componentForm.CheckboxInputDto{
+							Label:                  "Execute",
+							OnChange:               "handleSelectPermission('" + filePermissionClass + "', 1, $event.target.checked)",
+							BindIsCheckedCondition: "(file.permissions." + filePermissionClass + " & 1) !== 0",
+						})
 					</div>
 				</div>
 			}
 		</div>
-		@componentForm.SubmitButton(
-			"", "Update", "ph-check-fat",
+		@FilesExplorerSubmitButton(
+			"Update", "ph-check-fat",
 			"closeUpdateFilePermissionsModal(); setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
@@ -852,7 +806,7 @@ templ CompressFilesForm() {
 		hx-indicator="#loading-overlay"
 		hx-swap="none"
 	>
-		<div class="mb-6 space-y-7">
+		<div class="mb-6 flex flex-col gap-4 pt-2">
 			<template x-for="fileName in selectedFileNames">
 				<input
 					name="sourcePath"
@@ -876,10 +830,9 @@ templ CompressFilesForm() {
 				[]string{"zip", "tgz"}, false,
 			)
 		</div>
-		@componentForm.SubmitButton(
-			"", "Compress", "ph-file-zip",
+		@FilesExplorerSubmitButton(
+			"Compress", "ph-file-zip",
 			"closeCompressFilesModal(); setTimeout(() => reloadFileManagerContent(), 250)",
-			false,
 		)
 	</form>
 }
