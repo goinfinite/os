@@ -874,7 +874,7 @@
                         "Bearer": []
                     }
                 ],
-                "description": "Move a dir/file, update name and/or permissions (Only sourcePath is required).",
+                "description": "Move files, update name and/or permissions. A single sourcePaths entry uses destinationPath as the full target path; multiple entries use destinationPath as an existing destination directory.",
                 "consumes": [
                     "application/json"
                 ],

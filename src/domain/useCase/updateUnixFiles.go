@@ -116,6 +116,25 @@ func (uc UpdateUnixFiles) fixFilePermissions(
 	return nil
 }
 
+func (uc UpdateUnixFiles) resolveBatchDestinationPath(
+	sourcePath tkValueObject.UnixAbsoluteFilePath,
+	destinationDirectoryPath tkValueObject.UnixAbsoluteFilePath,
+) (tkValueObject.UnixAbsoluteFilePath, error) {
+	sourceFileName, err := sourcePath.ReadFileName(false)
+	if err != nil {
+		return "", errors.New("ReadSourceFileNameError: " + err.Error())
+	}
+
+	destinationPath, err := tkValueObject.NewUnixAbsoluteFilePath(
+		destinationDirectoryPath.String()+"/"+sourceFileName.String(), false,
+	)
+	if err != nil {
+		return "", errors.New("DefineDestinationPathError: " + err.Error())
+	}
+
+	return destinationPath, nil
+}
+
 func (uc UpdateUnixFiles) moveFile(
 	sourcePath tkValueObject.UnixAbsoluteFilePath,
 	destinationPath tkValueObject.UnixAbsoluteFilePath,
@@ -141,6 +160,20 @@ func (uc UpdateUnixFiles) Execute(
 		[]tkValueObject.UnixAbsoluteFilePath{},
 		[]valueObject.UpdateProcessFailure{},
 	)
+
+	shouldMoveIntoDestinationDirectory := len(updateDto.SourcePaths) > 1 &&
+		updateDto.DestinationPath != nil
+	if shouldMoveIntoDestinationDirectory {
+		destinationDirectory, err := uc.filesQueryRepo.ReadFirst(
+			*updateDto.DestinationPath,
+		)
+		if err != nil {
+			return updateProcessReport, errors.New("DestinationDirectoryNotFound")
+		}
+		if !destinationDirectory.MimeType.IsDir() {
+			return updateProcessReport, errors.New("DestinationPathIsNotDir")
+		}
+	}
 
 	for _, sourcePath := range updateDto.SourcePaths {
 		if updateDto.Permissions != nil {
@@ -188,7 +221,22 @@ func (uc UpdateUnixFiles) Execute(
 		}
 
 		if updateDto.DestinationPath != nil {
-			err := uc.moveFile(sourcePath, *updateDto.DestinationPath)
+			destinationPath := *updateDto.DestinationPath
+			if shouldMoveIntoDestinationDirectory {
+				resolvedDestinationPath, err := uc.resolveBatchDestinationPath(
+					sourcePath, *updateDto.DestinationPath,
+				)
+				if err != nil {
+					updateFailure := uc.updateFailureFactory(sourcePath, err.Error())
+					updateProcessReport.FailedPathsWithReason = append(
+						updateProcessReport.FailedPathsWithReason, updateFailure,
+					)
+					continue
+				}
+				destinationPath = resolvedDestinationPath
+			}
+
+			err := uc.moveFile(sourcePath, destinationPath)
 			if err != nil {
 				updateFailure := uc.updateFailureFactory(sourcePath, err.Error())
 				updateProcessReport.FailedPathsWithReason = append(
