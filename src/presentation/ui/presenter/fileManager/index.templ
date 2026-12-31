@@ -29,15 +29,24 @@ templ FileManagerIndex(
 	<!-- FileManagerIndex HTML -->
 	<div x-data="fileManager">
 		@componentStructural.PageTitle("File Manager", "", "ph-files")
-		<div id="file-manager-content">
-			<div id="file-explorer" class="rounded-lg bg-neutral-950/30 p-3">
-				@FileExplorerToolbar()
-				<div class="mt-6 flex h-[calc(60svh)] flex-row gap-4 overflow-hidden xl:h-[calc(70svh)]">
-					<data id="current-source-path" class="hidden" value={ workingDirPath.String() }></data>
-					<div class="w-1/4 overflow-y-auto overflow-x-hidden xl:w-1/5">
+		<div id="file-manager-content" class="-mx-6 -mb-6 border-t border-primary-200/20">
+			<data id="app-working-dir-path" class="hidden" value={ valueObject.UnixFilePathAppWorkingDir.String() }></data>
+			<data id="current-source-path" class="hidden" value={ workingDirPath.String() }></data>
+			<data id="trash-working-dir-path" class="hidden" value={ valueObject.UnixFilePathTrashDir.String() }></data>
+			<div id="file-explorer" class="flex h-[calc(100vh-7rem)]">
+				<aside class="flex w-[22%] shrink-0 flex-col gap-4 border-r border-primary-200/20 bg-primary-400/40 p-4 xl:w-[20%] 2xl:w-[18%]">
+					@FileExplorerPrimaryActions()
+					@FileExplorerHistoryNavigation()
+					<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
 						@DirectoriesTree(workingDirPath, readFilesResponseDto.FileTree)
 					</div>
-					<div class="bg-neutral-50/2.5 w-3/4 overflow-y-auto overflow-x-hidden rounded-lg xl:w-4/5">
+				</aside>
+				<div class="flex min-w-0 flex-1 flex-col bg-primary-400/40">
+					@FileExplorerFileActions()
+					<div class="flex h-16 items-center border-b border-neutral-500/30">
+						@FilesExplorerSearchBar("accessWorkingDirPath()")
+					</div>
+					<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-neutral-50/5">
 						@FilesExplorer(readFilesResponseDto.Files)
 					</div>
 				</div>
@@ -52,7 +61,7 @@ templ FileManagerIndex(
 			@MoveFilesToTrashModal()
 			@uiDisplay.DeleteDialog(uiDisplay.ConfirmationDialogSettings{
 				IsVisibleTwoWayStatePath:   "isEmptyTrashModalOpen",
-				OnConfirmFunc:              "deleteFiles(true); closeEmptyTrashModal()",
+				OnConfirmFunc:              "deleteFiles(true)",
 				CancelButtonLabel:          "No, Keep it.",
 				TypeToConfirmExpectedValue: "empty trash",
 				HeaderTitle:                "Empty Trash",
@@ -64,50 +73,58 @@ templ FileManagerIndex(
 	</div>
 }
 
-templ FilesExplorerSearchBar(id, icon, bindModelValuePath, tooltipText, onClick string) {
+templ FilesExplorerSearchBar(onClick string) {
 	<!-- FilesExplorerToolbar SearchBar -->
-	<div class="relative h-full w-full">
-		<input
-			type="text"
-			@keyup.enter={ onClick }
-			if bindModelValuePath != "" {
-				x-model:value={ bindModelValuePath }
-			}
-			autocomplete="off"
-			class="bg-primary-300 border-primary-200 hover:border-primary-100 autofill:bg-primary-300 focus:border-primary-50 peer relative h-full w-full rounded-l-md border pl-8 pr-3 text-sm text-neutral-100 placeholder-transparent outline-none transition-all"
-		/>
-		<div class="absolute left-2.5 top-1/2 z-10 w-fit -translate-y-1/2">
-			<i class={ "ph-duotone " + icon }></i>
-		</div>
-		<div class={ "group/fileExplorerSearchBar_" + id + " absolute right-2 top-1/2 z-10 w-fit -translate-y-1/2" }>
-			<i class="ph-duotone ph-info cursor-help"></i>
-			<div class={ "invisible absolute bottom-full mb-2 w-max -translate-x-1/2 rounded-md bg-primary-200 p-2 text-xs text-white shadow-lg group-hover/fileExplorerSearchBar_" + id + ":visible group-hover/fileExplorerSearchBar_" + id + ":block" }>
-				{ tooltipText }
-			</div>
-		</div>
-	</div>
-	<button
-		type="button"
-		@click={ onClick }
-		class="bg-primary-400 border-primary-200 hover:border-primary-100 hover:bg-primary-200 inline-flex items-center rounded-r-md border-y border-r p-2 text-center"
+	<div
+		class="flex h-full w-full items-center [&>div]:h-full [&_fieldset]:!mt-0 [&_fieldset]:h-full [&_fieldset]:!rounded-md [&_fieldset]:!border-primary-200 [&_fieldset]:!bg-primary-300 [&_fieldset>div]:h-full [&_fieldset>div>div]:!mt-0 [&_fieldset>div>span]:!mt-0 [&_input]:!py-0 [&_legend]:hidden"
+		@keyup.enter={ onClick }
 	>
-		<i class="ph-duotone ph-arrow-fat-lines-right text-xl"></i>
-	</button>
+		@uiForm.InputField(uiForm.InputFieldSettings{
+			InputType:                         uiForm.InputTypeText,
+			InputName:                         "desiredWorkingDirPath",
+			InputId:                           "fileExplorerSourcePath",
+			Label:                             "Search and open another directory.",
+			TwoWayStatePath:                   "desiredWorkingDirPath",
+			IconLeft:                          "ph-folder",
+			Size:                              uiForm.InputFieldSizeXl,
+			HintValue:                         "Search and open another directory.",
+			HintDisplay:                       uiForm.InputHintDisplayTooltip,
+			HintDisplayTooltipBackgroundColor: "os-400",
+			AffixRightComponent:               FilesExplorerOpenButton(onClick),
+		})
+	</div>
 }
 
-templ FileExplorerToolbar() {
-	<!-- FileExplorerToolbar -->
-	<div class="flex flex-col gap-4 rounded-lg">
-		<!-- FileExplorerToolbar FirstRow -->
-		<div class="*:bg-neutral-50/2.5 *:flex *:items-center *:justify-center *:gap-3 *:rounded-lg *:p-2 flex flex-row gap-4">
-			<div class="w-1/4 xl:w-1/5">
+templ FilesExplorerOpenButton(onClick string) {
+	<!-- FilesExplorerOpenButton -->
+	<div class="flex">
+		@uiControl.Button(uiControl.ButtonSettings{
+			IconLeft:               "ph-arrow-fat-lines-right",
+			AriaLabel:              "Open directory",
+			BackgroundColor:        "primary-400",
+			BackgroundColorHover:   "primary-200",
+			Shape:                  uiToolset.ShapeRounded,
+			Size:                   uiControl.ButtonSizeLg,
+			MinHeightClass:         "h-[3.75rem]",
+			OnClickFunc:            onClick,
+			OnClickPreventDefault:  true,
+			TooltipContent:         "Open directory",
+			TooltipBackgroundColor: "primary-200",
+			TooltipPosition:        uiToolset.TooltipPositionBottom,
+		})
+	</div>
+}
+
+templ FileExplorerPrimaryActions() {
+	<!-- FileExplorerPrimaryActions -->
+	<div class="flex flex-wrap items-center justify-center gap-1.5">
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                    "ph-file-plus",
 					Description:             "Create File",
 					DefaultColor:            "primary-800",
 					HoverColor:              "primary-200",
 					OnClick:                 "openCreateFileModal()",
-					HideTextBelowBreakpoint: "[107.5rem]",
+					HideTextBelowBreakpoint: "[150rem]",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                    "ph-folder-plus",
@@ -115,7 +132,7 @@ templ FileExplorerToolbar() {
 					DefaultColor:            "primary-800",
 					HoverColor:              "primary-200",
 					OnClick:                 "openCreateDirectoryModal()",
-					HideTextBelowBreakpoint: "[107.5rem]",
+					HideTextBelowBreakpoint: "[150rem]",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                    "ph-upload-simple",
@@ -123,17 +140,39 @@ templ FileExplorerToolbar() {
 					DefaultColor:            "primary-800",
 					HoverColor:              "primary-200",
 					OnClick:                 "openUploadFilesModal()",
-					HideTextBelowBreakpoint: "[107.5rem]",
+					HideTextBelowBreakpoint: "[150rem]",
 				})
-			</div>
-			<div class="flex-grow">
+				<template x-if={ "!currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "')" }>
+					@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
+						Icon:         "ph-trash-simple",
+						TooltipText:  "Show Trash",
+						DefaultColor: "primary-800",
+						HoverColor:   "primary-200",
+						OnClick:      "desiredWorkingDirPath = '" + valueObject.UnixFilePathTrashDir.String() + "'; accessWorkingDirPath()",
+					})
+				</template>
+				<template x-if={ "currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "')" }>
+					@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
+						Icon:         "ph-broom",
+						TooltipText:  "Empty Trash",
+						DefaultColor: "primary-800",
+						HoverColor:   "primary-200",
+						OnClick:      "openEmptyTrashModal()",
+					})
+				</template>
+	</div>
+}
+
+templ FileExplorerFileActions() {
+	<!-- FileExplorerFileActions -->
+	<div class="flex flex-wrap items-center justify-center gap-3 border-b border-neutral-500/30 px-4 py-3">
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                      "ph-download-simple",
 					Description:               "Download",
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "downloadFile()",
-					HideTextBelowBreakpoint:   "[100rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "selectedFileNames.length !== 1",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
@@ -142,7 +181,7 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "openUpdateFileContentModal()",
-					HideTextBelowBreakpoint:   "[100rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "shouldUpdateFileContentButtonBeDeactivate",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
@@ -151,8 +190,8 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "openMoveFilesModal()",
-					HideTextBelowBreakpoint:   "[100rem]",
-					DeactivateButtonCondition: "selectedFileNames.length !== 1",
+					HideTextBelowBreakpoint:   "[75rem]",
+					DeactivateButtonCondition: "selectedFileNames.length === 0",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                      "ph-copy",
@@ -160,7 +199,7 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "openCopyFilesModal()",
-					HideTextBelowBreakpoint:   "[100rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "selectedFileNames.length !== 1",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
@@ -169,7 +208,7 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "openRenameFileModal()",
-					HideTextBelowBreakpoint:   "[100rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "selectedFileNames.length !== 1",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
@@ -178,18 +217,16 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "currentWorkingDirPath.startsWith('" + valueObject.UnixFilePathTrashDir.String() + "') ? openEmptyTrashModal() : openMoveFilesToTrashModal()",
-					HideTextBelowBreakpoint:   "[107.5rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "selectedFileNames.length === 0",
 				})
-			</div>
-			<div class="w-1/4">
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                      "ph-folder-lock",
 					Description:               "Permissions",
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "openUpdateFilePermissionsModal()",
-					HideTextBelowBreakpoint:   "[115rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "selectedFileNames.length !== 1",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
@@ -198,7 +235,7 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "openCompressFilesModal()",
-					HideTextBelowBreakpoint:   "[115rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "selectedFileNames.length === 0",
 				})
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
@@ -207,14 +244,15 @@ templ FileExplorerToolbar() {
 					DefaultColor:              "primary-800",
 					HoverColor:                "primary-200",
 					OnClick:                   "decompressFile()",
-					HideTextBelowBreakpoint:   "[115rem]",
+					HideTextBelowBreakpoint:   "[75rem]",
 					DeactivateButtonCondition: "shouldDecompressFileButtonBeDeactivate",
 				})
-			</div>
-		</div>
-		<!-- FileExplorerToolbar SecondRow -->
-		<div class="*:flex *:flex-row *:items-center *:justify-center flex flex-row gap-4">
-			<div class="w-1/4 gap-2 xl:w-1/5">
+	</div>
+}
+
+templ FileExplorerHistoryNavigation() {
+	<!-- FileExplorerHistoryNavigation -->
+	<div class="flex items-center justify-center gap-1">
 				@componentStructural.ResponsibleRoundedSquareButton(componentStructural.ResponsibleRoundedSquareButtonDto{
 					Icon:                    "ph-house",
 					Description:             "Home",
@@ -222,6 +260,13 @@ templ FileExplorerToolbar() {
 					HoverColor:              "primary-200",
 					OnClick:                 "desiredWorkingDirPath = '" + valueObject.UnixFilePathAppWorkingDir.String() + "'; accessWorkingDirPath()",
 					HideTextBelowBreakpoint: "[107.5rem]",
+				})
+				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
+					Icon:         "ph-arrows-clockwise",
+					TooltipText:  "Reload",
+					DefaultColor: "primary-400",
+					HoverColor:   "primary-200",
+					OnClick:      "reloadFileManagerContent()",
 				})
 				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
 					Icon:         "ph-arrow-left",
@@ -238,28 +283,12 @@ templ FileExplorerToolbar() {
 					OnClick:      "goForwardToNextSourcePath()",
 				})
 				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-					Icon:         "ph-arrows-clockwise",
-					TooltipText:  "Reload",
+					Icon:         "ph-arrow-up",
+					TooltipText:  "Parent Directory",
 					DefaultColor: "primary-400",
 					HoverColor:   "primary-200",
-					OnClick:      "reloadFileManagerContent()",
+					OnClick:      "accessParentWorkingDirPath()",
 				})
-				@componentStructural.RoundedSquareButton(componentStructural.RoundedSquareButtonDto{
-					Icon:         "ph-trash-simple",
-					TooltipText:  "Show Trash",
-					DefaultColor: "primary-400",
-					HoverColor:   "primary-200",
-					OnClick:      "desiredWorkingDirPath = '" + valueObject.UnixFilePathTrashDir.String() + "'; accessWorkingDirPath()",
-				})
-			</div>
-			<div class="flex-grow rounded-lg">
-				@FilesExplorerSearchBar(
-					"fileExplorerSourcePath", "ph-folder", "desiredWorkingDirPath",
-					`Search and open another directory.`,
-					"accessWorkingDirPath()",
-				)
-			</div>
-		</div>
 	</div>
 }
 
@@ -337,11 +366,11 @@ templ DirectoriesTree(
 
 templ FilesExplorer(unixFilesList []entity.UnixFile) {
 	<!-- FilesExplorerTable -->
-	<table class="w-full border-collapse overflow-y-auto rounded-lg transition-all duration-300 ease-in-out">
+	<table class="w-full table-auto border-collapse transition-all duration-300 ease-in-out">
 		<!-- FileExplorerTable Header -->
 		<thead class="text-xs uppercase text-neutral-400">
-			<tr class="bg-primary-300 *:text-left *:py-3 h-12">
-				<th class="w-0.5/10 rounded-tl-lg">
+			<tr class="*:text-left *:py-3 h-12 border-b border-neutral-500/50">
+				<th class="w-0.5/10">
 					@componentForm.CheckboxInput(componentForm.CheckboxInputDto{
 						Id:       "selectAllSourcePaths",
 						OnChange: "handleSelectAllSourcePaths()",
@@ -351,10 +380,10 @@ templ FilesExplorer(unixFilesList []entity.UnixFile) {
 				<th class="w-1/10">Size</th>
 				<th class="w-2/10">Updated At</th>
 				<th class="w-1/10">Perms</th>
-				<th class="w-2/10 rounded-tr-lg">Ownership</th>
+				<th class="w-2/10">Ownership</th>
 			</tr>
 		</thead>
-		<tbody class="*:cursor-default *:select-none *:border-t *:border-neutral-50/10 text-sm">
+		<tbody class="*:cursor-default *:select-none *:border-b *:border-neutral-50/10 text-sm even:bg-neutral-500/5">
 			for _, fileEntity := range unixFilesList {
 				{{ fileTableRowDoubleClick := "resetAuxiliaryStates(); handleSelectSourcePath('" + fileEntity.Name.String() + "'); openUpdateFileContentModal()" }}
 				if fileEntity.MimeType.IsDir() {
@@ -628,11 +657,17 @@ templ MoveFilesForm(
 		hx-swap="none"
 	>
 		<div class="mb-6 space-y-2">
-			<input name="sourcePath" type="hidden" :value="file.path"/>
-			<input name="destinationPath" type="hidden" :value="currentWorkingDirPath + '/' + file.name"/>
+			<template x-for="sourcePath in moveSourcePaths" :key="sourcePath">
+				<input name="sourcePaths" type="hidden" :value="sourcePath"/>
+			</template>
+			<input
+				name="destinationPath"
+				type="hidden"
+				:value="resolveMoveDestinationPath()"
+			/>
 			@componentForm.InputFieldReadOnly(
 				"text", "", "Destination Path",
-				"currentWorkingDirPath + '/' + file.name", "",
+				"resolveMoveDestinationPath()", "",
 			)
 			<div class="bg-primary-500 h-[15rem] space-y-2 overflow-y-auto p-2">
 				@DirectoriesTree(workingDirPath, unixFileTree)

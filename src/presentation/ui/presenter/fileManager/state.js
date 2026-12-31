@@ -1,8 +1,11 @@
 UiToolset.RegisterAlpineState(() => {
   Alpine.data("fileManager", () => ({
     // PrimaryState
+    appWorkingDirPath: "",
     currentWorkingDirPath: "",
+    trashWorkingDirPath: "",
     file: {},
+    moveSourcePaths: [],
     resetPrimaryStates() {
       this.file = {
         name: "",
@@ -12,13 +15,20 @@ UiToolset.RegisterAlpineState(() => {
         mimeType: "",
         content: "",
       };
+      this.moveSourcePaths = [];
     },
     init() {
       this.resetPrimaryStates();
       this.resetAuxiliaryStates();
 
+      this.appWorkingDirPath = document.getElementById(
+        "app-working-dir-path",
+      ).value;
       this.currentWorkingDirPath = document.getElementById(
         "current-source-path",
+      ).value;
+      this.trashWorkingDirPath = document.getElementById(
+        "trash-working-dir-path",
       ).value;
       this.desiredWorkingDirPath = this.currentWorkingDirPath;
     },
@@ -73,6 +83,17 @@ UiToolset.RegisterAlpineState(() => {
     accessWorkingDirPath() {
       this.saveCurrentWorkingDirPathToHistory("previous");
       this.reloadFileManagerContent();
+    },
+    accessParentWorkingDirPath() {
+      const currentPathSegments = this.currentWorkingDirPath
+        .split("/")
+        .filter(Boolean);
+      const parentPathSegments = currentPathSegments.slice(0, -1);
+      const parentWorkingDirPath = `/${parentPathSegments.join("/")}`;
+      if (parentWorkingDirPath === this.currentWorkingDirPath) return;
+
+      this.desiredWorkingDirPath = parentWorkingDirPath;
+      this.accessWorkingDirPath();
     },
     codeEditorSupportedMimeTypes: [
       "application/javascript",
@@ -454,15 +475,25 @@ UiToolset.RegisterAlpineState(() => {
     },
     isUpdateFileContentModalOpen: false,
     isMoveFilesModalOpen: false,
+    resolveMoveDestinationPath() {
+      if (this.moveSourcePaths.length > 1) {
+        return this.currentWorkingDirPath;
+      }
+
+      return `${this.currentWorkingDirPath}/${this.file.name}`;
+    },
     openMoveFilesModal() {
       this.resetPrimaryStates();
 
-      const fileName = this.selectedFileNames[0];
-      const fileEntity = JSON.parse(
-        document.getElementById(`fileEntity_${fileName}`).textContent,
-      );
-      this.file.name = fileEntity.name;
-      this.file.path = fileEntity.path;
+      for (const fileName of this.selectedFileNames) {
+        const fileEntity = JSON.parse(
+          document.getElementById(`fileEntity_${fileName}`).textContent,
+        );
+        if (this.moveSourcePaths.length === 0) {
+          this.file.name = fileEntity.name;
+        }
+        this.moveSourcePaths.push(fileEntity.path);
+      }
 
       this.isMoveFilesModalOpen = true;
     },
@@ -521,11 +552,16 @@ UiToolset.RegisterAlpineState(() => {
     },
     deleteFiles(shouldHardDelete) {
       const sourcePaths = [];
-      for (const fileName of this.selectedFileNames) {
-        const fileEntity = JSON.parse(
-          document.getElementById(`fileEntity_${fileName}`).textContent,
-        );
-        sourcePaths.push(fileEntity.path);
+      if (shouldHardDelete) {
+        sourcePaths.push(this.trashWorkingDirPath);
+      }
+      if (!shouldHardDelete) {
+        for (const fileName of this.selectedFileNames) {
+          const fileEntity = JSON.parse(
+            document.getElementById(`fileEntity_${fileName}`).textContent,
+          );
+          sourcePaths.push(fileEntity.path);
+        }
       }
 
       UiToolset.JsonAjax("PUT", `${Infinite.OsApiBasePath}/v1/files/delete/`, {
@@ -533,6 +569,10 @@ UiToolset.RegisterAlpineState(() => {
         hardDelete: shouldHardDelete,
       }).then(() => {
         this.closeMoveFilesToTrashModal();
+        if (shouldHardDelete) {
+          this.desiredWorkingDirPath = this.appWorkingDirPath;
+          this.closeEmptyTrashModal();
+        }
         this.reloadFileManagerContent();
       });
     },
